@@ -40,8 +40,8 @@ services:
       NODE_ENV: production
       DB_MODE: postgres
       DATABASE_URL: postgresql://${POSTGRES_USER:-procureflow}:${POSTGRES_PASSWORD:-procureflow_prod_change_me}@postgres:5432/${POSTGRES_DB:-procureflow}
-      SESSION_SECRET: ${SESSION_SECRET:-replace_with_at_least_32_char_random_hex_secret_for_production}
-      CSRF_SECRET: ${CSRF_SECRET:-replace_with_at_least_32_char_random_csrf_secret_for_production}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET must be set in environment}
+      CSRF_SECRET: ${CSRF_SECRET:?CSRF_SECRET must be set in environment}
       APP_URL: ${APP_URL:-http://localhost:3000}
       RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
       RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-120}

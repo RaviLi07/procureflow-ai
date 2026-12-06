@@ -139,6 +139,12 @@ export function extractTokenFromRequest(req: Request): {
   return { token: null, source: null };
 }
 
+function shouldUseSecureCookies(): boolean {
+  if (process.env.NODE_ENV !== "production") return false;
+  const appUrl = process.env.APP_URL?.trim().toLowerCase() ?? "";
+  return appUrl.startsWith("https://");
+}
+
 /**
  * Sets HTTP-only session cookie on a NextResponse.
  */
@@ -151,7 +157,7 @@ export function setSessionCookie(
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookies(),
     maxAge: maxAgeSeconds,
   });
   return res;
@@ -165,7 +171,7 @@ export function clearSessionCookie(res: NextResponse): NextResponse {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookies(),
     maxAge: 0,
   });
   return res;
