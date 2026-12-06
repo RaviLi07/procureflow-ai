@@ -1,0 +1,71 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: procureflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-procureflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-procureflow_prod_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-procureflow}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - procureflow_pgdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-procureflow} -d ${POSTGRES_DB:-procureflow}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - procureflow_net
+
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: procureflow-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      DB_MODE: postgres
+      DATABASE_URL: postgresql://${POSTGRES_USER:-procureflow}:${POSTGRES_PASSWORD:-procureflow_prod_change_me}@postgres:5432/${POSTGRES_DB:-procureflow}
+      SESSION_SECRET: ${SESSION_SECRET:-replace_with_at_least_32_char_random_hex_secret_for_production}
+      CSRF_SECRET: ${CSRF_SECRET:-replace_with_at_least_32_char_random_csrf_secret_for_production}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-120}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/v1/health').then(async (r) => { const d = await r.json().catch(() => null); if (!r.ok || !d?.success) process.exit(1); }).catch(() => process.exit(1));",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 25s
+    networks:
+      - procureflow_net
+
+volumes:
+  procureflow_pgdata:
+    driver: local
+
+networks:
+  procureflow_net:
+    driver: bridge

@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.data/
+.env
+.env.local
+backups/*.sql.gz
+backups/*.sha256
+coverage/
+playwright-report/
+test-results/
+tsconfig.tsbuildinfo
