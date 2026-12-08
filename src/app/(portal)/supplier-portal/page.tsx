@@ -320,9 +320,23 @@ export default function SupplierPortalPage() {
     }
   }, [canAccessPortal]);
 
+  const autoOpenedRef = React.useRef<string | null>(null);
+
   React.useEffect(() => {
     void loadPortalData();
   }, [loadPortalData]);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || rfqs.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const targetRfqId = params.get("rfqId");
+    if (!targetRfqId || autoOpenedRef.current === targetRfqId) return;
+    const matched = rfqs.find((r) => r.id === targetRfqId);
+    if (matched && (matched.status === "PUBLISHED" || matched.status === "EVALUATION")) {
+      autoOpenedRef.current = targetRfqId;
+      void openSubmitQuoteModal(matched);
+    }
+  }, [rfqs]);
 
   async function openSubmitQuoteModal(rfq: PortalRfq) {
     setQuoteOpen(true);

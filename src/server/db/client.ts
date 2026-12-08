@@ -21,7 +21,19 @@ const globalForDb = globalThis as unknown as {
   __procureflowPglite?: PGlite;
   __procureflowPool?: Pool;
   __procureflowMigrated?: boolean;
+  __procureflowMigrationPromise?: Promise<AppDatabase>;
+  __procureflowPgliteQueue?: Promise<unknown>;
 };
+
+function runSerializedPglite<T>(task: () => Promise<T>): Promise<T> {
+  const prev = globalForDb.__procureflowPgliteQueue ?? Promise.resolve();
+  const next = prev.then(task, task);
+  globalForDb.__procureflowPgliteQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
 
 function resolveDataDir(): string {
   const configured = process.env.PGLITE_DATA_DIR;
@@ -75,20 +87,46 @@ export async function getRawExecutor(): Promise<{
 }
 
 export async function ensureMigrated(): Promise<AppDatabase> {
-  const { exec, db } = await getRawExecutor();
-  if (!globalForDb.__procureflowMigrated) {
-    const migrationsDir = path.resolve(process.cwd(), "src/server/db/migrations");
-    const files = fs
-      .readdirSync(migrationsDir)
-      .filter((f) => f.endsWith(".sql"))
-      .sort();
-    for (const file of files) {
-      const content = fs.readFileSync(path.join(migrationsDir, file), "utf8");
-      await exec(content);
-    }
-    globalForDb.__procureflowMigrated = true;
+  if (globalForDb.__procureflowMigrated && globalForDb.__procureflowDb) {
+    return globalForDb.__procureflowDb;
   }
-  return db;
+
+  if (!globalForDb.__procureflowMigrationPromise) {
+    globalForDb.__procureflowMigrationPromise = (async () => {
+      const { exec, db } = await getRawExecutor();
+      if (!globalForDb.__procureflowMigrated) {
+        let alreadyApplied = false;
+        try {
+          const check = await db.execute(
+            sql`SELECT (to_regclass('public.tenants') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_proc WHERE proname = 'app_next_doc_number')) AS ready`
+          );
+          const rows = (check as unknown as { rows?: Array<{ ready: boolean }> }).rows ?? [];
+          alreadyApplied = Boolean(rows[0]?.ready);
+        } catch {
+          alreadyApplied = false;
+        }
+
+        if (!alreadyApplied) {
+          const migrationsDir = path.resolve(process.cwd(), "src/server/db/migrations");
+          const files = fs
+            .readdirSync(migrationsDir)
+            .filter((f) => f.endsWith(".sql"))
+            .sort();
+          for (const file of files) {
+            const content = fs.readFileSync(path.join(migrationsDir, file), "utf8");
+            await exec(content);
+          }
+        }
+        globalForDb.__procureflowMigrated = true;
+      }
+      return db;
+    })().catch((err) => {
+      globalForDb.__procureflowMigrationPromise = undefined;
+      throw err;
+    });
+  }
+
+  return globalForDb.__procureflowMigrationPromise;
 }
 
 export async function resetDbSingletonForTests(): Promise<void> {
@@ -102,28 +140,44 @@ export async function resetDbSingletonForTests(): Promise<void> {
   globalForDb.__procureflowPglite = undefined;
   globalForDb.__procureflowPool = undefined;
   globalForDb.__procureflowMigrated = false;
+  globalForDb.__procureflowMigrationPromise = undefined;
+  globalForDb.__procureflowPgliteQueue = undefined;
 }
 
 export async function withSystemDb<T>(fn: (tx: AppDatabase) => Promise<T>): Promise<T> {
-  const db = await ensureMigrated();
-  return (db as PgliteDatabase<typeof schema>).transaction(async (tx) => {
-    return fn(tx as unknown as AppDatabase);
-  });
+  const execTx = async () => {
+    const db = await ensureMigrated();
+    return (db as PgliteDatabase<typeof schema>).transaction(async (tx) => {
+      return fn(tx as unknown as AppDatabase);
+    });
+  };
+
+  if (getDbMode() === "pglite") {
+    return runSerializedPglite(execTx);
+  }
+  return execTx();
 }
 
 export async function withTenantContext<T>(
   ctx: TenantDbContext,
   fn: (tx: AppDatabase) => Promise<T>
 ): Promise<T> {
-  const db = await ensureMigrated();
-  return (db as PgliteDatabase<typeof schema>).transaction(async (tx) => {
-    await tx.execute(sql`SET LOCAL ROLE procureflow_app`);
-    await tx.execute(
-      sql`SELECT
-        set_config('app.current_tenant_id', ${ctx.tenantId}, true),
-        set_config('app.current_role', ${ctx.role}, true),
-        set_config('app.current_supplier_id', ${ctx.supplierId ?? ""}, true)`
-    );
-    return fn(tx as unknown as AppDatabase);
-  });
+  const execTx = async () => {
+    const db = await ensureMigrated();
+    return (db as PgliteDatabase<typeof schema>).transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL ROLE procureflow_app`);
+      await tx.execute(
+        sql`SELECT
+          set_config('app.current_tenant_id', ${ctx.tenantId}, true),
+          set_config('app.current_role', ${ctx.role}, true),
+          set_config('app.current_supplier_id', ${ctx.supplierId ?? ""}, true)`
+      );
+      return fn(tx as unknown as AppDatabase);
+    });
+  };
+
+  if (getDbMode() === "pglite") {
+    return runSerializedPglite(execTx);
+  }
+  return execTx();
 }
