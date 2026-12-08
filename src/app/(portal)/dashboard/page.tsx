@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { apiFetch, ApiClientError, extractCollection } from "@/lib/api-client";
 import { hasPermission, getRoleLabel, type PermissionKey } from "@/lib/contracts/rbac";
-import { formatCurrency, formatDateTime } from "@/lib/format";
+import { formatCompactCurrency, formatCurrency, formatDateTime } from "@/lib/format";
 import { useSession } from "@/components/layout/AppShell";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -363,69 +363,75 @@ export default function DashboardPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
-            <CardContent className="flex items-start justify-between pt-4">
-              <div className="space-y-1">
+            <CardContent className="flex items-start justify-between gap-3 pt-4">
+              <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-xs font-medium text-[var(--text-muted)]">
                   Workspace Identity
                 </p>
-                <p className="text-base font-semibold text-[var(--text)] truncate">
+                <p
+                  className="truncate text-base font-semibold text-[var(--text)]"
+                  title={user.tenantName}
+                >
                   {user.tenantName}
                 </p>
-                <p className="font-mono text-xs text-[var(--text-subtle)]">
+                <p className="truncate font-mono text-xs text-[var(--text-subtle)]">
                   Slug: {user.tenantSlug}
                 </p>
               </div>
-              <div className="rounded-lg bg-[var(--primary-soft)] p-2 text-[var(--primary)]">
+              <div className="shrink-0 rounded-lg bg-[var(--primary-soft)] p-2 text-[var(--primary)]">
                 <Building2 className="h-4 w-4" />
               </div>
             </CardContent>
           </Card>
 
           <Card>
-            <CardContent className="flex items-start justify-between pt-4">
-              <div className="space-y-1">
+            <CardContent className="flex items-start justify-between gap-3 pt-4">
+              <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-xs font-medium text-[var(--text-muted)]">
                   {isSupplier ? "Portal Scope" : "Active Departments"}
                 </p>
                 <p className="text-2xl font-bold tabular-nums text-[var(--text)]">
                   {isSupplier ? "Vendor" : departments.length}
                 </p>
-                <p className="text-xs text-[var(--text-subtle)]">
+                <p className="truncate text-xs text-[var(--text-subtle)]">
                   {isSupplier
                     ? "Scoped to assigned RFQs & POs"
                     : "Configured cost centers"}
                 </p>
               </div>
-              <div className="rounded-lg bg-[var(--info-soft)] p-2 text-[var(--info)]">
+              <div className="shrink-0 rounded-lg bg-[var(--info-soft)] p-2 text-[var(--info)]">
                 <Users className="h-4 w-4" />
               </div>
             </CardContent>
           </Card>
 
           <Card>
-            <CardContent className="flex items-start justify-between pt-4">
-              <div className="space-y-1">
+            <CardContent className="flex items-start justify-between gap-3 pt-4">
+              <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-xs font-medium text-[var(--text-muted)]">
                   Total Allocated Budget
                 </p>
-                <p className="text-2xl font-bold tabular-nums text-[var(--text)]">
-                  {isSupplier ? "—" : formatCurrency(budgetTotals.allocated)}
+                <p
+                  className="truncate text-2xl font-bold tabular-nums text-[var(--text)]"
+                  title={isSupplier ? undefined : formatCurrency(budgetTotals.allocated)}
+                >
+                  {isSupplier ? "—" : formatCompactCurrency(budgetTotals.allocated)}
                 </p>
-                <p className="text-xs text-[var(--text-subtle)]">
+                <p className="truncate text-xs text-[var(--text-subtle)]">
                   {isSupplier
                     ? "Restricted to internal buyers"
                     : `${budgets.length} budget ledger(s)`}
                 </p>
               </div>
-              <div className="rounded-lg bg-[var(--success-soft)] p-2 text-[var(--success)]">
+              <div className="shrink-0 rounded-lg bg-[var(--success-soft)] p-2 text-[var(--success)]">
                 <Wallet className="h-4 w-4" />
               </div>
             </CardContent>
           </Card>
 
           <Card>
-            <CardContent className="flex items-start justify-between pt-4">
-              <div className="space-y-1">
+            <CardContent className="flex items-start justify-between gap-3 pt-4">
+              <div className="min-w-0 flex-1 space-y-1">
                 <p className="text-xs font-medium text-[var(--text-muted)]">
                   {canReadAudit ? "Recent Audit Events" : "Budget Utilization"}
                 </p>
@@ -436,15 +442,22 @@ export default function DashboardPage() {
                       ? "—"
                       : `${budgetTotals.utilizationPct.toFixed(1)}%`}
                 </p>
-                <p className="text-xs text-[var(--text-subtle)]">
+                <p
+                  className="truncate text-xs text-[var(--text-subtle)]"
+                  title={
+                    !canReadAudit && !isSupplier
+                      ? `Available: ${formatCurrency(budgetTotals.available)}`
+                      : undefined
+                  }
+                >
                   {canReadAudit
                     ? "Latest recorded ledger actions"
                     : isSupplier
                       ? "External partner access"
-                      : `Available: ${formatCurrency(budgetTotals.available)}`}
+                      : `Available: ${formatCompactCurrency(budgetTotals.available)}`}
                 </p>
               </div>
-              <div className="rounded-lg bg-[var(--warning-soft)] p-2 text-[var(--warning)]">
+              <div className="shrink-0 rounded-lg bg-[var(--warning-soft)] p-2 text-[var(--warning)]">
                 <ShieldAlert className="h-4 w-4" />
               </div>
             </CardContent>
@@ -535,8 +548,8 @@ export default function DashboardPage() {
 
                     return (
                       <div key={b.id} className="py-3 first:pt-0 last:pb-0 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 text-sm">
-                          <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                          <div className="min-w-0">
                             <span className="font-medium text-[var(--text)]">
                               {b.departmentName ?? dept?.name ?? "Department"}
                             </span>
@@ -544,8 +557,11 @@ export default function DashboardPage() {
                               {b.fiscalYear}
                             </span>
                           </div>
-                          <span className="font-mono text-xs font-medium tabular-nums text-[var(--text)]">
-                            {formatCurrency(utilized)} / {formatCurrency(allocated)}
+                          <span
+                            className="shrink-0 font-mono text-xs font-medium tabular-nums text-[var(--text)]"
+                            title={`${formatCurrency(utilized)} / ${formatCurrency(allocated)}`}
+                          >
+                            {formatCompactCurrency(utilized)} / {formatCompactCurrency(allocated)}
                           </span>
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
@@ -554,9 +570,13 @@ export default function DashboardPage() {
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <div className="flex justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
-                          <span>Reserved: {formatCurrency(b.reservedAmount)}</span>
-                          <span>Spent: {formatCurrency(b.spentAmount)}</span>
+                        <div className="flex flex-wrap justify-between gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
+                          <span title={formatCurrency(b.reservedAmount)}>
+                            Reserved: {formatCompactCurrency(b.reservedAmount)}
+                          </span>
+                          <span title={formatCurrency(b.spentAmount)}>
+                            Spent: {formatCompactCurrency(b.spentAmount)}
+                          </span>
                         </div>
                       </div>
                     );

@@ -27,7 +27,7 @@ import {
 import { REQUISITION_STATUSES } from "@/lib/contracts/enums";
 import { getRoleLabel, hasPermission } from "@/lib/contracts/rbac";
 import { addMoney, cmpDecimal, dec, mulMoney, subMoney, sumMoney } from "@/lib/decimal";
-import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import { formatCompactCurrency, formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { useSession } from "@/components/layout/AppShell";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -758,54 +758,57 @@ export default function RequisitionsPage() {
       {/* Summary KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
-          <CardContent className="flex items-start justify-between pt-4">
-            <div>
+          <CardContent className="flex items-start justify-between gap-3 pt-4">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-[var(--text-muted)]">Total Requisitions</p>
               <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">{total}</p>
             </div>
-            <div className="rounded-lg bg-[var(--primary-soft)] p-2 text-[var(--primary)]">
+            <div className="shrink-0 rounded-lg bg-[var(--primary-soft)] p-2 text-[var(--primary)]">
               <ClipboardList className="h-4 w-4" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between pt-4">
-            <div>
+          <CardContent className="flex items-start justify-between gap-3 pt-4">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-[var(--text-muted)]">Draft / Revision</p>
               <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">
                 {kpiStats.draftOrRev}
               </p>
             </div>
-            <div className="rounded-lg bg-[var(--warning-soft)] p-2 text-[var(--warning)]">
+            <div className="shrink-0 rounded-lg bg-[var(--warning-soft)] p-2 text-[var(--warning)]">
               <Edit3 className="h-4 w-4" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between pt-4">
-            <div>
+          <CardContent className="flex items-start justify-between gap-3 pt-4">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-[var(--text-muted)]">Pending Approval</p>
               <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">
                 {kpiStats.pending}
               </p>
             </div>
-            <div className="rounded-lg bg-[var(--info-soft)] p-2 text-[var(--info)]">
+            <div className="shrink-0 rounded-lg bg-[var(--info-soft)] p-2 text-[var(--info)]">
               <Clock className="h-4 w-4" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="flex items-start justify-between pt-4">
-            <div>
+          <CardContent className="flex items-start justify-between gap-3 pt-4">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-[var(--text-muted)]">Approved PR Value</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-[var(--text)]">
-                {formatCurrency(kpiStats.approvedValue)}
+              <p
+                className="mt-1 truncate text-xl font-bold tabular-nums text-[var(--text)]"
+                title={formatCurrency(kpiStats.approvedValue)}
+              >
+                {formatCompactCurrency(kpiStats.approvedValue)}
               </p>
             </div>
-            <div className="rounded-lg bg-[var(--success-soft)] p-2 text-[var(--success)]">
+            <div className="shrink-0 rounded-lg bg-[var(--success-soft)] p-2 text-[var(--success)]">
               <Wallet className="h-4 w-4" />
             </div>
           </CardContent>

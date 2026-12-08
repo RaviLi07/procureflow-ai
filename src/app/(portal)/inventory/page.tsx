@@ -23,7 +23,7 @@ import {
 } from "@/lib/api-client";
 import { STOCK_MOVEMENT_TYPES } from "@/lib/contracts/enums";
 import { hasPermission } from "@/lib/contracts/rbac";
-import { formatCurrency, formatDateTime } from "@/lib/format";
+import { formatCompactCurrency, formatCompactNumber, formatCurrency, formatDateTime } from "@/lib/format";
 import { useSession } from "@/components/layout/AppShell";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1006,79 +1006,85 @@ export default function InventoryPage() {
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
-          <CardContent className="flex items-center justify-between py-4">
-            <div>
+          <CardContent className="flex items-center justify-between gap-3 py-4">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Total Valuation
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">
-                {formatCurrency(balanceSummary.totalValuation)}
+              <p
+                className="mt-1 truncate text-2xl font-bold tabular-nums text-[var(--text)]"
+                title={formatCurrency(balanceSummary.totalValuation)}
+              >
+                {formatCompactCurrency(balanceSummary.totalValuation)}
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
               <Boxes className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="flex items-center justify-between py-4">
-            <div>
+          <CardContent className="flex items-center justify-between gap-3 py-4">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Units On Hand
               </p>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">
-                {num(balanceSummary.totalQuantity).toLocaleString("en-IN", {
+              <p
+                className="mt-1 truncate text-2xl font-bold tabular-nums text-[var(--text)]"
+                title={num(balanceSummary.totalQuantity).toLocaleString("en-IN", {
                   maximumFractionDigits: 2,
                 })}
+              >
+                {formatCompactNumber(balanceSummary.totalQuantity)}
               </p>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="truncate text-xs text-[var(--text-muted)]">
                 Across {balanceSummary.distinctProducts} active SKUs
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
               <Layers className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="flex items-center justify-between py-4">
-            <div>
+          <CardContent className="flex items-center justify-between gap-3 py-4">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Warehouses
               </p>
               <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">
                 {warehousesList.length}
               </p>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="truncate text-xs text-[var(--text-muted)]">
                 {balanceSummary.distinctWarehouses} holding stock
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
               <WarehouseIcon className="h-5 w-5" />
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardContent className="flex items-center justify-between py-4">
-            <div>
+          <CardContent className="flex items-center justify-between gap-3 py-4">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                 Reorder Alerts
               </p>
               <p className="mt-1 text-2xl font-bold tabular-nums text-[var(--text)]">
                 {alerts.length}
               </p>
-              <p className="text-xs text-[var(--text-muted)]">
+              <p className="truncate text-xs text-[var(--text-muted)]">
                 {alerts.filter((a) => a.severity === "OUT_OF_STOCK").length} out of stock
               </p>
             </div>
             <div
               className={
                 alerts.length > 0
-                  ? "flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400"
-                  : "flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--text-muted)]"
+                  ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400"
+                  : "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--text-muted)]"
               }
             >
               <AlertTriangle className="h-5 w-5" />

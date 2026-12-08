@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { apiFetch, ApiClientError, extractCollection } from "@/lib/api-client";
 import { hasPermission } from "@/lib/contracts/rbac";
-import { formatCurrency } from "@/lib/format";
+import { formatCompactCurrency, formatCurrency } from "@/lib/format";
 import { useSession } from "@/components/layout/AppShell";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -664,21 +664,27 @@ export default function AnalyticsPage() {
             <Card>
               <CardContent className="pt-5">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                       Total Procurement Spend
                     </p>
-                    <p className="mt-2 text-2xl font-bold tracking-tight text-[var(--text)] tabular-nums">
-                      {formatCurrency(summary.totalProcurementSpend, currency)}
+                    <p
+                      className="mt-2 truncate text-2xl font-bold tracking-tight text-[var(--text)] tabular-nums"
+                      title={formatCurrency(summary.totalProcurementSpend, currency)}
+                    >
+                      {formatCompactCurrency(summary.totalProcurementSpend, currency)}
                     </p>
-                    <p className="mt-1 text-xs text-[var(--text-muted)] tabular-nums">
+                    <p
+                      className="mt-1 truncate text-xs text-[var(--text-muted)] tabular-nums"
+                      title={`Current month: ${formatCurrency(summary.monthlyPurchasingTotal, currency)}`}
+                    >
                       Current month:{" "}
                       <span className="font-semibold text-[var(--text)]">
-                        {formatCurrency(summary.monthlyPurchasingTotal, currency)}
+                        {formatCompactCurrency(summary.monthlyPurchasingTotal, currency)}
                       </span>
                     </p>
                   </div>
-                  <div className="rounded-lg bg-[var(--primary-soft)] p-2.5 text-[var(--primary)]">
+                  <div className="shrink-0 rounded-lg bg-[var(--primary-soft)] p-2.5 text-[var(--primary)]">
                     <TrendingUp className="h-5 w-5" aria-hidden="true" />
                   </div>
                 </div>
@@ -703,12 +709,15 @@ export default function AnalyticsPage() {
                         }}
                       />
                     </div>
-                    <p className="mt-1.5 truncate text-xs text-[var(--text-muted)] tabular-nums">
-                      Spent {formatCurrency(summary.budgetSpent, currency)} of{" "}
-                      {formatCurrency(summary.budgetAllocated, currency)}
+                    <p
+                      className="mt-1.5 truncate text-xs text-[var(--text-muted)] tabular-nums"
+                      title={`Spent ${formatCurrency(summary.budgetSpent, currency)} of ${formatCurrency(summary.budgetAllocated, currency)}`}
+                    >
+                      Spent {formatCompactCurrency(summary.budgetSpent, currency)} of{" "}
+                      {formatCompactCurrency(summary.budgetAllocated, currency)}
                     </p>
                   </div>
-                  <div className="rounded-lg bg-emerald-500/10 p-2.5 text-emerald-600 dark:text-emerald-400">
+                  <div className="shrink-0 rounded-lg bg-emerald-500/10 p-2.5 text-emerald-600 dark:text-emerald-400">
                     <Wallet className="h-5 w-5" aria-hidden="true" />
                   </div>
                 </div>
@@ -718,7 +727,7 @@ export default function AnalyticsPage() {
             <Card>
               <CardContent className="pt-5">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                       Requisitions & Orders
                     </p>
@@ -736,7 +745,7 @@ export default function AnalyticsPage() {
                       <span>{summary.pendingDeliveries} awaiting delivery</span>
                     </div>
                   </div>
-                  <div className="rounded-lg bg-indigo-500/10 p-2.5 text-indigo-600 dark:text-indigo-400">
+                  <div className="shrink-0 rounded-lg bg-indigo-500/10 p-2.5 text-indigo-600 dark:text-indigo-400">
                     <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
                   </div>
                 </div>
@@ -746,12 +755,15 @@ export default function AnalyticsPage() {
             <Card>
               <CardContent className="pt-5">
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
                       Inventory & Risk Signals
                     </p>
-                    <p className="mt-2 text-2xl font-bold tracking-tight text-[var(--text)] tabular-nums">
-                      {formatCurrency(summary.totalInventoryValuation, currency)}
+                    <p
+                      className="mt-2 truncate text-2xl font-bold tracking-tight text-[var(--text)] tabular-nums"
+                      title={formatCurrency(summary.totalInventoryValuation, currency)}
+                    >
+                      {formatCompactCurrency(summary.totalInventoryValuation, currency)}
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                       <Badge variant={summary.stockShortageCount > 0 ? "warning" : "success"}>
@@ -764,7 +776,7 @@ export default function AnalyticsPage() {
                       </Badge>
                     </div>
                   </div>
-                  <div className="rounded-lg bg-amber-500/10 p-2.5 text-amber-600 dark:text-amber-400">
+                  <div className="shrink-0 rounded-lg bg-amber-500/10 p-2.5 text-amber-600 dark:text-amber-400">
                     <Boxes className="h-5 w-5" aria-hidden="true" />
                   </div>
                 </div>

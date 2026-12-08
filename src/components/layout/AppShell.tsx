@@ -4,10 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
   BarChart3,
   Bot,
   Building2,
   CheckSquare,
+  ChevronRight,
   ClipboardList,
   FileCheck2,
   FileSpreadsheet,
@@ -18,6 +22,8 @@ import {
   Menu,
   Moon,
   PackageCheck,
+  PanelLeftClose,
+  PanelLeftOpen,
   Receipt,
   Settings,
   ShieldAlert,
@@ -182,6 +188,24 @@ const SECTION_ORDER: NavItem["section"][] = [
   "Administration",
 ];
 
+const WORKFLOW_PREV_STEP: Record<string, { label: string; href: string; permission?: PermissionKey }> = {
+  "/approvals": { label: "Requisitions", href: "/requisitions", permission: "requisitions:read" },
+  "/rfqs": { label: "Approvals", href: "/approvals", permission: "approvals:read" },
+  "/quotations": { label: "RFQs", href: "/rfqs", permission: "rfqs:read" },
+  "/purchase-orders": { label: "Quotations", href: "/quotations", permission: "quotations:read" },
+  "/grns": { label: "Purchase Orders", href: "/purchase-orders", permission: "po:read" },
+  "/invoices": { label: "GRNs", href: "/grns", permission: "grn:read" },
+};
+
+const WORKFLOW_NEXT_STEP: Record<string, { label: string; href: string; permission?: PermissionKey }> = {
+  "/requisitions": { label: "Approvals", href: "/approvals", permission: "approvals:read" },
+  "/approvals": { label: "RFQs", href: "/rfqs", permission: "rfqs:read" },
+  "/rfqs": { label: "Quotations", href: "/quotations", permission: "quotations:read" },
+  "/quotations": { label: "Purchase Orders", href: "/purchase-orders", permission: "po:read" },
+  "/purchase-orders": { label: "GRNs", href: "/grns", permission: "grn:read" },
+  "/grns": { label: "Invoices", href: "/invoices", permission: "invoices:read" },
+};
+
 export interface AppShellProps {
   user: SessionUser;
   refreshUser: () => Promise<void>;
@@ -193,6 +217,7 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
   const router = useRouter();
   const { theme, toggleTheme, mounted } = useTheme();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
 
   const visibleItems = React.useMemo(
@@ -219,6 +244,46 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
   React.useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
+
+  const currentNavItem = React.useMemo(
+    () =>
+      visibleItems.find(
+        (item) =>
+          pathname === item.href ||
+          (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`))
+      ) ?? null,
+    [visibleItems, pathname]
+  );
+
+  const prevStep = React.useMemo(() => {
+    const step = WORKFLOW_PREV_STEP[pathname];
+    if (!step) return null;
+    if (step.permission && !hasPermission(user.role, step.permission)) return null;
+    return step;
+  }, [pathname, user.role]);
+
+  const nextStep = React.useMemo(() => {
+    const step = WORKFLOW_NEXT_STEP[pathname];
+    if (!step) return null;
+    if (step.permission && !hasPermission(user.role, step.permission)) return null;
+    return step;
+  }, [pathname, user.role]);
+
+  const isDashboardHome = pathname === "/dashboard" || pathname === "/platform";
+
+  function handleGoBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+      return;
+    }
+    router.push(prevStep?.href ?? (user.isSuperAdmin ? "/platform" : "/dashboard"));
+  }
+
+  function handleScrollToTop() {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -261,7 +326,7 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
 
       <nav
         aria-label="Primary Navigation"
-        className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+        className="min-h-0 flex-1 overflow-y-auto px-3 py-4 space-y-5"
       >
         {groupedItems.map(([section, items]) => (
           <div key={section} className="space-y-1">
@@ -313,14 +378,18 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
   return (
     <SessionContext.Provider value={{ user, refreshUser }}>
       <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
-        {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 border-r border-[var(--border)] lg:block">
-          <div className="sticky top-0 h-screen">{sidebarContent}</div>
-        </aside>
+        {/* Desktop & Tablet Sidebar */}
+        {!sidebarCollapsed ? (
+          <aside className="hidden w-56 shrink-0 border-r border-[var(--border)] md:block xl:w-64">
+            <div className="sticky top-0 flex h-screen flex-col overflow-hidden">
+              {sidebarContent}
+            </div>
+          </aside>
+        ) : null}
 
         {/* Mobile Drawer */}
         {mobileOpen ? (
-          <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true">
             <div
               className="fixed inset-0 bg-slate-950/50 backdrop-blur-[1px]"
               onClick={() => setMobileOpen(false)}
@@ -335,15 +404,42 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
         {/* Main Content Column */}
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--header-bg)] px-4 backdrop-blur-md sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open navigation menu"
-                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] lg:hidden"
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] md:hidden"
               >
                 <Menu className="h-4 w-4" />
               </button>
+
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((prev) => !prev)}
+                aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+                title={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+                className="hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] md:inline-flex"
+              >
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </button>
+
+              {!isDashboardHome ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleGoBack}
+                  leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                  title="Go back one step"
+                >
+                  Back
+                </Button>
+              ) : null}
 
               <div className="flex min-w-0 items-center gap-2">
                 <Building2
@@ -393,9 +489,124 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6">
+            {!isDashboardHome ? (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 text-[var(--text-muted)]">
+                  <button
+                    type="button"
+                    onClick={handleGoBack}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Back One Step</span>
+                  </button>
+                  <span className="text-[var(--border-strong)]">|</span>
+                  <Link href="/dashboard" className="hover:text-[var(--primary)]">
+                    Dashboard
+                  </Link>
+                  {currentNavItem ? (
+                    <>
+                      <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+                      <span>{currentNavItem.section}</span>
+                      <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
+                      <span className="font-semibold text-[var(--text)]">
+                        {currentNavItem.label}
+                      </span>
+                    </>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {prevStep ? (
+                    <Link
+                      href={prevStep.href}
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)]/60 px-2.5 py-1 font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
+                    >
+                      <ArrowLeft className="h-3 w-3" />
+                      <span>Prev: {prevStep.label}</span>
+                    </Link>
+                  ) : null}
+                  {nextStep ? (
+                    <Link
+                      href={nextStep.href}
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--primary-soft)] px-2.5 py-1 font-medium text-[var(--primary)] hover:opacity-90"
+                    >
+                      <span>Next: {nextStep.label}</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+
             {children}
           </main>
+
+          {/* Bottom Navigation & Quick-Step Dock */}
+          <footer className="border-t border-[var(--border)] bg-[var(--surface)]/95 px-4 py-3 backdrop-blur-sm sm:px-6">
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap items-center gap-2">
+                {!isDashboardHome ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleGoBack}
+                    leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                  >
+                    Back One Step
+                  </Button>
+                ) : null}
+                <Link href={user.isSuperAdmin ? "/platform" : "/dashboard"}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={<LayoutDashboard className="h-3.5 w-3.5" />}
+                  >
+                    {user.isSuperAdmin ? "Platform Home" : "Dashboard"}
+                  </Button>
+                </Link>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleScrollToTop}
+                  leftIcon={<ArrowUp className="h-3.5 w-3.5" />}
+                >
+                  Top
+                </Button>
+              </div>
+
+              <nav
+                aria-label="Bottom Quick Navigation"
+                className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0"
+              >
+                {visibleItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    pathname === item.href ||
+                    (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+                  return (
+                    <Link
+                      key={`bottom-${item.href}`}
+                      href={item.href}
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                        isActive
+                          ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+                          : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          </footer>
         </div>
       </div>
     </SessionContext.Provider>
