@@ -24,8 +24,11 @@ import {
   PackageCheck,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
+  Pin,
   Receipt,
   Settings,
+  Settings2,
   ShieldAlert,
   ShoppingCart,
   Store,
@@ -41,6 +44,13 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { useTheme } from "./ThemeProvider";
+import {
+  getDefaultNavPreferences,
+  getNavPrefsStorageKey,
+  mergeWithRoleItems,
+  NavigationSettingsModal,
+  type NavPreferences,
+} from "./NavigationSettingsModal";
 
 interface SessionContextValue {
   user: SessionUser;
@@ -217,10 +227,10 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
   const router = useRouter();
   const { theme, toggleTheme, mounted } = useTheme();
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+  const [navSettingsOpen, setNavSettingsOpen] = React.useState(false);
   const [loggingOut, setLoggingOut] = React.useState(false);
 
-  const visibleItems = React.useMemo(
+  const roleItems = React.useMemo(
     () =>
       PORTAL_NAV_ITEMS.filter((item) => {
         if (item.permission === null) return true;
@@ -230,16 +240,102 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
     [user.role, user.isSuperAdmin]
   );
 
-  const groupedItems = React.useMemo(() => {
-    const groups = new Map<NavItem["section"], NavItem[]>();
-    for (const section of SECTION_ORDER) {
-      const items = visibleItems.filter((item) => item.section === section);
-      if (items.length > 0) {
-        groups.set(section, items);
+  const storageKey = React.useMemo(
+    () => getNavPrefsStorageKey(user.tenantId, user.userId, user.role),
+    [user.tenantId, user.userId, user.role]
+  );
+
+  const [navPrefs, setNavPrefs] = React.useState<NavPreferences>(() =>
+    getDefaultNavPreferences(roleItems)
+  );
+
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<NavPreferences>;
+        setNavPrefs(mergeWithRoleItems(parsed, roleItems));
+        return;
+      }
+    } catch {
+      // Ignore malformed localStorage
+    }
+    setNavPrefs(getDefaultNavPreferences(roleItems));
+  }, [storageKey, roleItems]);
+
+  const updateNavPrefs = React.useCallback(
+    (next: NavPreferences) => {
+      const merged = mergeWithRoleItems(next, roleItems);
+      setNavPrefs(merged);
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(storageKey, JSON.stringify(merged));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+    },
+    [roleItems, storageKey]
+  );
+
+  const resetNavPrefs = React.useCallback(() => {
+    const defaults = getDefaultNavPreferences(roleItems);
+    setNavPrefs(defaults);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {
+        // Ignore storage errors
       }
     }
-    return Array.from(groups.entries());
-  }, [visibleItems]);
+  }, [roleItems, storageKey]);
+
+  // Visible ordered items honoring user's Hide + Reorder + Pin preferences
+  const orderedRoleItems = React.useMemo(() => {
+    const map = new Map(roleItems.map((item) => [item.href, item]));
+    const list: NavItem[] = [];
+    for (const href of navPrefs.orderHrefs) {
+      const found = map.get(href);
+      if (found) list.push(found);
+    }
+    return list;
+  }, [roleItems, navPrefs.orderHrefs]);
+
+  const visibleItems = React.useMemo(() => {
+    const hiddenSet = new Set(navPrefs.hiddenHrefs);
+    const shown = orderedRoleItems.filter((item) => !hiddenSet.has(item.href));
+    const pinnedSet = new Set(navPrefs.pinnedHrefs);
+    const pinned = shown.filter((item) => pinnedSet.has(item.href));
+    const unpinned = shown.filter((item) => !pinnedSet.has(item.href));
+    return [...pinned, ...unpinned];
+  }, [orderedRoleItems, navPrefs.hiddenHrefs, navPrefs.pinnedHrefs]);
+
+  const groupedItems = React.useMemo(() => {
+    const hiddenSet = new Set(navPrefs.hiddenHrefs);
+    const pinnedSet = new Set(navPrefs.pinnedHrefs);
+    const shown = orderedRoleItems.filter((item) => !hiddenSet.has(item.href));
+
+    const groups: Array<[string, NavItem[]]> = [];
+    const pinnedItems = shown.filter((item) => pinnedSet.has(item.href));
+    if (pinnedItems.length > 0) {
+      groups.push(["Pinned", pinnedItems]);
+    }
+    for (const section of SECTION_ORDER) {
+      const items = shown.filter(
+        (item) => item.section === section && !pinnedSet.has(item.href)
+      );
+      if (items.length > 0) {
+        groups.push([section, items]);
+      }
+    }
+    return groups;
+  }, [orderedRoleItems, navPrefs.hiddenHrefs, navPrefs.pinnedHrefs]);
+
+  const showDesktopSidebar = navPrefs.layoutMode !== "bottom";
+  const isCompactRail = navPrefs.layoutMode === "compact";
+  const showBottomDock =
+    navPrefs.layoutMode === "bottom" || navPrefs.layoutMode === "sidebar_and_dock";
 
   React.useEffect(() => {
     setMobileOpen(false);
@@ -247,12 +343,12 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
 
   const currentNavItem = React.useMemo(
     () =>
-      visibleItems.find(
+      roleItems.find(
         (item) =>
           pathname === item.href ||
           (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`))
       ) ?? null,
-    [visibleItems, pathname]
+    [roleItems, pathname]
   );
 
   const prevStep = React.useMemo(() => {
@@ -297,42 +393,69 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
     }
   }
 
-  const sidebarContent = (
+  const renderSidebarContent = (compact: boolean) => (
     <div className="flex h-full flex-col bg-[var(--sidebar-bg)]">
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border)] px-4">
+      <div
+        className={cn(
+          "flex h-14 shrink-0 items-center border-b border-[var(--border)]",
+          compact ? "justify-center px-2" : "justify-between px-4"
+        )}
+      >
         <Link
           href="/dashboard"
+          title="ProcureFlow AI"
           className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[var(--text)]"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary)] text-white shadow-xs">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--primary)] text-white shadow-xs">
             <FileCheck2 className="h-4 w-4" />
           </span>
-          <span className="flex flex-col leading-none">
-            <span>ProcureFlow AI</span>
-            <span className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-[var(--text-subtle)]">
-              Enterprise Suite
+          {!compact ? (
+            <span className="flex flex-col leading-none">
+              <span>ProcureFlow AI</span>
+              <span className="mt-0.5 text-[10px] font-medium uppercase tracking-wider text-[var(--text-subtle)]">
+                Enterprise Suite
+              </span>
             </span>
-          </span>
+          ) : null}
         </Link>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Close navigation menu"
-          className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] lg:hidden"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        {!compact ? (
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation menu"
+            className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] md:hidden"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        ) : null}
       </div>
 
       <nav
         aria-label="Primary Navigation"
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-4 space-y-5"
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto py-4",
+          compact ? "space-y-3 px-2" : "space-y-5 px-3"
+        )}
       >
         {groupedItems.map(([section, items]) => (
           <div key={section} className="space-y-1">
-            <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-subtle)]">
-              {section}
-            </p>
+            {!compact ? (
+              <div className="flex items-center justify-between px-2.5">
+                <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-subtle)]">
+                  {section === "Pinned" ? <Pin className="h-3 w-3 text-[var(--primary)]" /> : null}
+                  <span>{section}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setNavSettingsOpen(true)}
+                  aria-label={`Customize ${section} navigation`}
+                  title="Customize navigation & workspace preferences"
+                  className="rounded p-0.5 text-[var(--text-subtle)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              </div>
+            ) : null}
             <ul className="space-y-0.5">
               {items.map((item) => {
                 const Icon = item.icon;
@@ -343,8 +466,10 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      title={item.label}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+                        "flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
+                        compact ? "justify-center px-2" : "gap-2.5 px-2.5",
                         isActive
                           ? "bg-[var(--primary-soft)] text-[var(--primary)]"
                           : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
@@ -356,7 +481,7 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
                           isActive ? "text-[var(--primary)]" : "text-[var(--text-subtle)]"
                         )}
                       />
-                      <span className="truncate">{item.label}</span>
+                      {!compact ? <span className="truncate">{item.label}</span> : null}
                     </Link>
                   </li>
                 );
@@ -366,11 +491,40 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
         ))}
       </nav>
 
-      <div className="shrink-0 border-t border-[var(--border)] p-3">
-        <div className="rounded-lg bg-[var(--surface-muted)]/70 px-3 py-2.5">
-          <p className="truncate text-xs font-semibold text-[var(--text)]">{user.fullName}</p>
-          <p className="truncate text-[11px] text-[var(--text-muted)]">{user.email}</p>
-        </div>
+      {/* Sidebar Footer: Navigation Settings directly above user profile card */}
+      <div className="shrink-0 space-y-2 border-t border-[var(--border)] p-3">
+        <button
+          type="button"
+          onClick={() => setNavSettingsOpen(true)}
+          title="Navigation Settings"
+          aria-label="Open Navigation Settings"
+          className={cn(
+            "flex w-full items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] py-2 text-xs font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-muted)]",
+            compact ? "justify-center px-2" : "gap-2 px-3"
+          )}
+        >
+          <Settings2 className="h-3.5 w-3.5 shrink-0 text-[var(--primary)]" />
+          {!compact ? <span className="truncate">Navigation Settings</span> : null}
+        </button>
+
+        {!compact ? (
+          <div className="rounded-lg bg-[var(--surface-muted)]/70 px-3 py-2.5">
+            <p className="truncate text-xs font-semibold text-[var(--text)]">{user.fullName}</p>
+            <p className="truncate text-[11px] text-[var(--text-muted)]">{user.email}</p>
+          </div>
+        ) : (
+          <div
+            title={`${user.fullName} (${user.email})`}
+            className="flex h-9 w-full items-center justify-center rounded-lg bg-[var(--surface-muted)]/70 text-xs font-semibold text-[var(--text)]"
+          >
+            {user.fullName
+              .split(" ")
+              .map((p) => p[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase()}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -379,10 +533,15 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
     <SessionContext.Provider value={{ user, refreshUser }}>
       <div className="flex min-h-screen bg-[var(--bg)] text-[var(--text)]">
         {/* Desktop & Tablet Sidebar */}
-        {!sidebarCollapsed ? (
-          <aside className="hidden w-56 shrink-0 border-r border-[var(--border)] md:block xl:w-64">
+        {showDesktopSidebar ? (
+          <aside
+            className={cn(
+              "hidden shrink-0 border-r border-[var(--border)] transition-[width] duration-150 md:block",
+              isCompactRail ? "w-16" : "w-56 xl:w-64"
+            )}
+          >
             <div className="sticky top-0 flex h-screen flex-col overflow-hidden">
-              {sidebarContent}
+              {renderSidebarContent(isCompactRail)}
             </div>
           </aside>
         ) : null}
@@ -396,7 +555,7 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
               aria-hidden="true"
             />
             <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-[var(--border)] shadow-xl">
-              {sidebarContent}
+              {renderSidebarContent(false)}
             </aside>
           </div>
         ) : null}
@@ -416,15 +575,37 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
 
               <button
                 type="button"
-                onClick={() => setSidebarCollapsed((prev) => !prev)}
-                aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
-                title={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+                onClick={() =>
+                  updateNavPrefs({
+                    ...navPrefs,
+                    layoutMode:
+                      navPrefs.layoutMode === "bottom"
+                        ? "sidebar_and_dock"
+                        : navPrefs.layoutMode === "compact"
+                          ? "sidebar_and_dock"
+                          : "compact",
+                  })
+                }
+                aria-label={
+                  navPrefs.layoutMode === "bottom"
+                    ? "Show sidebar"
+                    : isCompactRail
+                      ? "Expand sidebar"
+                      : "Switch to compact icon rail"
+                }
+                title={
+                  navPrefs.layoutMode === "bottom"
+                    ? "Show sidebar"
+                    : isCompactRail
+                      ? "Expand sidebar"
+                      : "Switch to compact icon rail"
+                }
                 className="hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-muted)] md:inline-flex"
               >
-                {sidebarCollapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" />
-                ) : (
+                {showDesktopSidebar && !isCompactRail ? (
                   <PanelLeftClose className="h-4 w-4" />
+                ) : (
+                  <PanelLeftOpen className="h-4 w-4" />
                 )}
               </button>
 
@@ -544,71 +725,93 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
           </main>
 
           {/* Bottom Navigation & Quick-Step Dock */}
-          <footer className="border-t border-[var(--border)] bg-[var(--surface)]/95 px-4 py-3 backdrop-blur-sm sm:px-6">
-            <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-wrap items-center gap-2">
-                {!isDashboardHome ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleGoBack}
-                    leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-                  >
-                    Back One Step
-                  </Button>
-                ) : null}
-                <Link href={user.isSuperAdmin ? "/platform" : "/dashboard"}>
+          {showBottomDock ? (
+            <footer className="border-t border-[var(--border)] bg-[var(--surface)]/95 px-4 py-3 backdrop-blur-sm sm:px-6">
+              <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                  {!isDashboardHome ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleGoBack}
+                      leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
+                    >
+                      Back One Step
+                    </Button>
+                  ) : null}
+                  <Link href={user.isSuperAdmin ? "/platform" : "/dashboard"}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      leftIcon={<LayoutDashboard className="h-3.5 w-3.5" />}
+                    >
+                      {user.isSuperAdmin ? "Platform Home" : "Dashboard"}
+                    </Button>
+                  </Link>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    leftIcon={<LayoutDashboard className="h-3.5 w-3.5" />}
+                    onClick={handleScrollToTop}
+                    leftIcon={<ArrowUp className="h-3.5 w-3.5" />}
                   >
-                    {user.isSuperAdmin ? "Platform Home" : "Dashboard"}
+                    Top
                   </Button>
-                </Link>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleScrollToTop}
-                  leftIcon={<ArrowUp className="h-3.5 w-3.5" />}
-                >
-                  Top
-                </Button>
-              </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setNavSettingsOpen(true)}
+                    leftIcon={<Pencil className="h-3 w-3" />}
+                    title="Customize navigation layout and modules"
+                  >
+                    Customize
+                  </Button>
+                </div>
 
-              <nav
-                aria-label="Bottom Quick Navigation"
-                className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0"
-              >
-                {visibleItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive =
-                    pathname === item.href ||
-                    (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
-                  return (
-                    <Link
-                      key={`bottom-${item.href}`}
-                      href={item.href}
-                      className={cn(
-                        "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
-                        isActive
-                          ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
-                          : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
-                      )}
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            </div>
-          </footer>
+                <nav
+                  aria-label="Bottom Quick Navigation"
+                  className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0"
+                >
+                  {visibleItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive =
+                      pathname === item.href ||
+                      (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+                    return (
+                      <Link
+                        key={`bottom-${item.href}`}
+                        href={item.href}
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                          isActive
+                            ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+                            : "border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
+                        )}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </div>
+            </footer>
+          ) : null}
         </div>
       </div>
+
+      <NavigationSettingsModal
+        open={navSettingsOpen}
+        onClose={() => setNavSettingsOpen(false)}
+        role={user.role}
+        roleItems={roleItems}
+        prefs={navPrefs}
+        onChange={updateNavPrefs}
+        onReset={resetNavPrefs}
+      />
     </SessionContext.Provider>
   );
 }
