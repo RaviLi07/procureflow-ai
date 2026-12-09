@@ -605,7 +605,7 @@ export default function RequisitionsPage() {
       key: "prNumber",
       header: "PR Number",
       render: (row) => (
-        <div>
+        <div className="whitespace-nowrap">
           <span className="font-mono text-xs font-semibold text-[var(--primary)]">
             {row.prNumber}
           </span>
@@ -621,7 +621,7 @@ export default function RequisitionsPage() {
       key: "title",
       header: "Requisition",
       render: (row) => (
-        <div className="max-w-xs">
+        <div className="max-w-[200px]">
           <p className="truncate font-medium text-[var(--text)]">{row.title}</p>
           <p className="truncate text-xs text-[var(--text-muted)]">
             By {row.requesterName} · {row.warehouseName}
@@ -633,17 +633,19 @@ export default function RequisitionsPage() {
       key: "department",
       header: "Department",
       render: (row) => (
-        <span className="text-xs font-medium text-[var(--text)]">
-          {row.departmentName}
-          <span className="ml-1 font-mono text-[var(--text-subtle)]">({row.departmentCode})</span>
-        </span>
+        <div className="max-w-[165px]">
+          <p className="truncate text-xs font-medium text-[var(--text)]">
+            {row.departmentName}
+          </p>
+          <p className="font-mono text-[11px] text-[var(--text-subtle)]">{row.departmentCode}</p>
+        </div>
       ),
     },
     {
       key: "deliveryDate",
       header: "Required By",
       render: (row) => (
-        <span className="font-mono text-xs text-[var(--text-muted)]">
+        <span className="whitespace-nowrap font-mono text-xs text-[var(--text-muted)]">
           {formatDate(row.requiredDeliveryDate)}
         </span>
       ),
@@ -653,7 +655,7 @@ export default function RequisitionsPage() {
       header: "Est. Total",
       align: "right",
       render: (row) => (
-        <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text)]">
+        <span className="whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-[var(--text)]">
           {formatCurrency(row.estimatedTotal, row.currency)}
         </span>
       ),

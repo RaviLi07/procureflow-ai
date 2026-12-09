@@ -63,15 +63,19 @@ export default function AuditLogsPage() {
   const [selectedLog, setSelectedLog] = React.useState<AuditLogEntry | null>(null);
 
   React.useEffect(() => {
+    if (search === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
       setPage(1);
     }, 250);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
   const loadAuditLogs = React.useCallback(async () => {
-    if (!canReadAudit) return;
+    if (!canReadAudit) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {

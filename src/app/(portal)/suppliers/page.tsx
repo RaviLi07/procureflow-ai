@@ -182,15 +182,19 @@ export default function SuppliersPage() {
   const [editPaymentTerms, setEditPaymentTerms] = React.useState("30");
 
   React.useEffect(() => {
+    if (search === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
       setPage(1);
     }, 250);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
   const loadSuppliers = React.useCallback(async () => {
-    if (!canRead) return;
+    if (!canRead) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -532,14 +536,14 @@ export default function SuppliersPage() {
       key: "supplier",
       header: "Supplier",
       render: (row) => (
-        <div className="space-y-0.5">
+        <div className="max-w-[230px] space-y-0.5">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-semibold text-[var(--primary)]">
+            <span className="shrink-0 whitespace-nowrap font-mono text-xs font-semibold text-[var(--primary)]">
               {row.supplierCode}
             </span>
-            <span className="font-medium text-[var(--text)]">{row.legalName}</span>
+            <span className="truncate font-medium text-[var(--text)]">{row.legalName}</span>
           </div>
-          <p className="text-xs text-[var(--text-muted)]">
+          <p className="truncate text-xs text-[var(--text-muted)]">
             {row.tradeName ? `${row.tradeName} · ` : ""}
             {row.email}
           </p>
@@ -577,7 +581,7 @@ export default function SuppliersPage() {
       key: "terms",
       header: "Terms",
       render: (row) => (
-        <span className="text-xs font-medium tabular-nums text-[var(--text)]">
+        <span className="whitespace-nowrap text-xs font-medium tabular-nums text-[var(--text)]">
           Net {row.paymentTermsDays}d
         </span>
       ),

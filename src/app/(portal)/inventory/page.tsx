@@ -367,7 +367,12 @@ export default function InventoryPage() {
   }, [ledgerPage, ledgerProdFilter, ledgerSearch, ledgerTypeFilter, ledgerWhFilter]);
 
   React.useEffect(() => {
-    if (!canRead) return;
+    if (!canRead) {
+      setBalancesLoading(false);
+      setAlertsLoading(false);
+      setLedgerLoading(false);
+      return;
+    }
     loadMasterData();
   }, [canRead, loadMasterData]);
 

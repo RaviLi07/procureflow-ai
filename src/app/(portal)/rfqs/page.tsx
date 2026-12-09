@@ -216,15 +216,19 @@ export default function RfqsPage() {
   const [quoteError, setQuoteError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    if (search === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
       setPage(1);
     }, 250);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
   const loadRfqs = React.useCallback(async () => {
-    if (!canRead) return;
+    if (!canRead) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {

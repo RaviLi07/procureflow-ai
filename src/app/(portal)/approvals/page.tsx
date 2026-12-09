@@ -599,7 +599,7 @@ export default function ApprovalsPage() {
           }`}
         >
           <Clock className="h-4 w-4" />
-          Approval Inbox ({inboxItems.length})
+          Approval Inbox{loading ? "" : ` (${inboxItems.length})`}
         </button>
         <button
           type="button"
@@ -611,7 +611,7 @@ export default function ApprovalsPage() {
           }`}
         >
           <ShieldCheck className="h-4 w-4" />
-          Configurable Workflows ({workflows.length})
+          Configurable Workflows{loading ? "" : ` (${workflows.length})`}
         </button>
       </div>
 

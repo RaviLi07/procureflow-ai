@@ -59,17 +59,64 @@ export async function requireAuth(req: Request): Promise<SessionUser> {
     }
   }
 
+  return resolveSessionUserFromPayload(payload, requestedTenantId);
+}
+
+/**
+ * Resolves a SessionUser directly from a pf_session cookie string for Server Components.
+ * Returns null if missing, invalid, expired, inactive, or suspended.
+ */
+export async function getServerSessionUser(token: string | undefined): Promise<SessionUser | null> {
+  if (!token || token.trim().length === 0) {
+    return null;
+  }
+  try {
+    const payload = await verifySessionToken(token);
+    return await resolveSessionUserFromPayload(payload, null);
+  } catch {
+    return null;
+  }
+}
+
+async function resolveSessionUserFromPayload(
+  payload: Awaited<ReturnType<typeof verifySessionToken>>,
+  requestedTenantId: string | null
+): Promise<SessionUser> {
   const targetTenantId = requestedTenantId ?? payload.tenantId;
 
   return withSystemDb(async (db) => {
-    const [user] = await db.select().from(users).where(eq(users.id, payload.userId));
-    if (!user || !user.isActive) {
+    const [row] = await db
+      .select({
+        userId: users.id,
+        email: users.email,
+        fullName: users.fullName,
+        isSuperAdmin: users.isSuperAdmin,
+        userIsActive: users.isActive,
+        tenantId: tenants.id,
+        tenantName: tenants.name,
+        tenantSlug: tenants.slug,
+        tenantStatus: tenants.status,
+        membershipId: memberships.id,
+        membershipStatus: memberships.status,
+        departmentId: memberships.departmentId,
+        supplierId: memberships.supplierId,
+        roleKey: roles.key,
+      })
+      .from(users)
+      .leftJoin(tenants, eq(tenants.id, targetTenantId))
+      .leftJoin(
+        memberships,
+        and(eq(memberships.userId, users.id), eq(memberships.tenantId, targetTenantId))
+      )
+      .leftJoin(roles, eq(memberships.roleId, roles.id))
+      .where(eq(users.id, payload.userId));
+
+    if (!row || !row.userIsActive) {
       throw new AppError(ERROR_CODES.UNAUTHORIZED, "User account is inactive or does not exist.", 401);
     }
 
-    const [tenant] = await db.select().from(tenants).where(eq(tenants.id, targetTenantId));
-    if (!tenant) {
-      if (requestedTenantId && !user.isSuperAdmin) {
+    if (!row.tenantId || !row.tenantName || !row.tenantSlug) {
+      if (requestedTenantId && !row.isSuperAdmin) {
         throw new AppError(
           ERROR_CODES.FORBIDDEN_TENANT_ACCESS,
           "You do not have access to the requested tenant.",
@@ -79,20 +126,8 @@ export async function requireAuth(req: Request): Promise<SessionUser> {
       throw new AppError(ERROR_CODES.UNAUTHORIZED, "Active tenant not found.", 401);
     }
 
-    const [membershipRow] = await db
-      .select({
-        id: memberships.id,
-        status: memberships.status,
-        departmentId: memberships.departmentId,
-        supplierId: memberships.supplierId,
-        roleKey: roles.key,
-      })
-      .from(memberships)
-      .innerJoin(roles, eq(memberships.roleId, roles.id))
-      .where(and(eq(memberships.userId, user.id), eq(memberships.tenantId, targetTenantId)));
-
-    if (!user.isSuperAdmin) {
-      if (!membershipRow) {
+    if (!row.isSuperAdmin) {
+      if (!row.membershipId) {
         if (requestedTenantId && requestedTenantId !== payload.tenantId) {
           throw new AppError(
             ERROR_CODES.FORBIDDEN_TENANT_ACCESS,
@@ -103,7 +138,7 @@ export async function requireAuth(req: Request): Promise<SessionUser> {
         throw new AppError(ERROR_CODES.UNAUTHORIZED, "Tenant membership no longer exists.", 401);
       }
 
-      if (membershipRow.status !== "ACTIVE") {
+      if (row.membershipStatus !== "ACTIVE") {
         throw new AppError(
           ERROR_CODES.FORBIDDEN_TENANT_ACCESS,
           "Your membership in this tenant is not active.",
@@ -111,7 +146,7 @@ export async function requireAuth(req: Request): Promise<SessionUser> {
         );
       }
 
-      if (tenant.status !== "ACTIVE") {
+      if (row.tenantStatus !== "ACTIVE") {
         throw new AppError(
           ERROR_CODES.FORBIDDEN_TENANT_ACCESS,
           "Tenant organization is currently suspended or inactive.",
@@ -120,25 +155,25 @@ export async function requireAuth(req: Request): Promise<SessionUser> {
       }
     }
 
-    const resolvedRole: RoleKey = user.isSuperAdmin
+    const resolvedRole: RoleKey = row.isSuperAdmin
       ? "SUPER_ADMIN"
-      : ROLE_KEYS.includes(membershipRow!.roleKey as RoleKey)
-        ? (membershipRow!.roleKey as RoleKey)
+      : ROLE_KEYS.includes(row.roleKey as RoleKey)
+        ? (row.roleKey as RoleKey)
         : (() => {
             throw new AppError(ERROR_CODES.FORBIDDEN, "Invalid role configuration.", 403);
           })();
 
     return {
-      userId: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      isSuperAdmin: user.isSuperAdmin,
-      tenantId: tenant.id,
-      tenantName: tenant.name,
-      tenantSlug: tenant.slug,
+      userId: row.userId,
+      email: row.email,
+      fullName: row.fullName,
+      isSuperAdmin: row.isSuperAdmin,
+      tenantId: row.tenantId,
+      tenantName: row.tenantName,
+      tenantSlug: row.tenantSlug,
       role: resolvedRole,
-      departmentId: membershipRow?.departmentId ?? null,
-      supplierId: membershipRow?.supplierId ?? null,
+      departmentId: row.departmentId ?? null,
+      supplierId: row.supplierId ?? null,
     };
   });
 }

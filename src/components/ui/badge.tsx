@@ -94,11 +94,33 @@ const ROLE_VARIANT_MAP: Record<RoleKey, BadgeVariant> = {
   SUPPLIER: "warning",
 };
 
+const UPPERCASE_STATUS_ACRONYMS = new Set([
+  "PO",
+  "RFQ",
+  "GRN",
+  "ERP",
+  "KYC",
+  "GST",
+  "GSTIN",
+  "PAN",
+  "IT",
+  "OTD",
+  "QA",
+]);
+
 function formatStatusLabel(value: string): string {
   return value
     .replace(/_/g, " ")
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => {
+      const upper = word.toUpperCase();
+      if (UPPERCASE_STATUS_ACRONYMS.has(upper)) {
+        return upper;
+      }
+      return upper.charAt(0) + upper.slice(1).toLowerCase();
+    })
+    .join(" ");
 }
 
 export interface StatusBadgeProps extends Omit<BadgeProps, "variant" | "role"> {

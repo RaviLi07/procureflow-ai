@@ -364,7 +364,11 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
   const isDashboardHome = pathname === "/dashboard" || pathname === "/platform";
 
   function handleGoBack() {
-    if (typeof window !== "undefined" && window.history.length > 1) {
+    if (
+      typeof window !== "undefined" &&
+      window.history.length > 1 &&
+      (!document.referrer || document.referrer.startsWith(window.location.origin))
+    ) {
       router.back();
       return;
     }
@@ -393,6 +397,8 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
       >
         <Link
           href="/dashboard"
+          prefetch={false}
+          onMouseEnter={() => router.prefetch("/dashboard")}
           title="ProcureFlow AI"
           className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[var(--text)]"
         >
@@ -447,9 +453,11 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      prefetch={false}
+                      onMouseEnter={() => router.prefetch(item.href)}
                       title={item.label}
                       className={cn(
-                        "flex items-center rounded-lg py-2 text-sm font-medium transition-colors",
+                        "flex items-center rounded-lg py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
                         compact ? "justify-center px-2" : "gap-2.5 px-2.5",
                         isActive
                           ? "bg-[var(--primary-soft)] text-[var(--primary)]"
@@ -605,7 +613,9 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
 
               <div className="flex min-w-0 items-center gap-2 text-sm">
                 <span className="truncate text-[var(--text-muted)]">
-                  {user.tenantName}
+                  {user.isSuperAdmin && pathname.startsWith("/platform")
+                    ? "Platform Control Plane"
+                    : user.tenantName}
                 </span>
                 <span className="text-[var(--text-subtle)]" aria-hidden="true">
                   /

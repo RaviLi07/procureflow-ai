@@ -185,25 +185,39 @@ export async function GET(req: Request) {
         .offset((page - 1) * pageSize);
 
       const rfqIds = rows.map((r) => r.id);
-      const inviteRows =
+      const [inviteRows, quotationRows] =
         rfqIds.length > 0
-          ? await tx
-              .select({
-                rfqId: rfqSuppliers.rfqId,
-                supplierId: rfqSuppliers.supplierId,
-                responseStatus: rfqSuppliers.responseStatus,
-                supplierName: suppliers.legalName,
-                supplierCode: suppliers.supplierCode,
-              })
-              .from(rfqSuppliers)
-              .innerJoin(suppliers, eq(rfqSuppliers.supplierId, suppliers.id))
-              .where(
-                and(
-                  eq(rfqSuppliers.tenantId, user.tenantId),
-                  inArray(rfqSuppliers.rfqId, rfqIds)
-                )
-              )
-          : [];
+          ? await Promise.all([
+              tx
+                .select({
+                  rfqId: rfqSuppliers.rfqId,
+                  supplierId: rfqSuppliers.supplierId,
+                  responseStatus: rfqSuppliers.responseStatus,
+                  supplierName: suppliers.legalName,
+                  supplierCode: suppliers.supplierCode,
+                })
+                .from(rfqSuppliers)
+                .innerJoin(suppliers, eq(rfqSuppliers.supplierId, suppliers.id))
+                .where(
+                  and(
+                    eq(rfqSuppliers.tenantId, user.tenantId),
+                    inArray(rfqSuppliers.rfqId, rfqIds)
+                  )
+                ),
+              tx
+                .select({
+                  rfqId: quotations.rfqId,
+                  supplierId: quotations.supplierId,
+                })
+                .from(quotations)
+                .where(
+                  and(
+                    eq(quotations.tenantId, user.tenantId),
+                    inArray(quotations.rfqId, rfqIds)
+                  )
+                ),
+            ])
+          : [[], []];
 
       const inviteMap = new Map<string, typeof inviteRows>();
       for (const inv of inviteRows) {
@@ -212,12 +226,23 @@ export async function GET(req: Request) {
         inviteMap.set(inv.rfqId, list);
       }
 
+      const quotedSupplierSetMap = new Map<string, Set<string>>();
+      for (const q of quotationRows) {
+        const set = quotedSupplierSetMap.get(q.rfqId) ?? new Set<string>();
+        set.add(q.supplierId);
+        quotedSupplierSetMap.set(q.rfqId, set);
+      }
+
       const enriched = rows.map((row) => {
         const invites = inviteMap.get(row.id) ?? [];
+        const quoteSet = quotedSupplierSetMap.get(row.id) ?? new Set<string>();
+        const quotedByInviteStatus = invites.filter((i) =>
+          ["QUOTED", "SUBMITTED", "AWARDED", "REJECTED"].includes(i.responseStatus)
+        ).length;
         return {
           ...row,
           invitedSupplierCount: invites.length,
-          quotedCount: invites.filter((i) => i.responseStatus === "QUOTED").length,
+          quotedCount: Math.max(quoteSet.size, quotedByInviteStatus),
           invitedSuppliers: invites,
         };
       });

@@ -204,8 +204,13 @@ export default function QuotationsComparisonPage() {
   const [awardSaving, setAwardSaving] = React.useState(false);
   const [awardError, setAwardError] = React.useState<string | null>(null);
 
+  const preloadedRfqRef = React.useRef<string | null>(null);
+
   const loadInitialData = React.useCallback(async () => {
-    if (!canReadQuotations) return;
+    if (!canReadQuotations) {
+      setLoadingInit(false);
+      return;
+    }
     setLoadingInit(true);
     setError(null);
 
@@ -222,9 +227,12 @@ export default function QuotationsComparisonPage() {
         return;
       }
 
-      const [rfqsRes, quotesRes] = await Promise.all([
+      const [rfqsRes, quotesRes, directComp] = await Promise.all([
         apiFetch<unknown>("/api/v1/rfqs?pageSize=100").catch(() => []),
         apiFetch<unknown>("/api/v1/quotations?pageSize=50").catch(() => []),
+        urlRfqId
+          ? apiFetch<ComparisonPayload>(`/api/v1/rfqs/${urlRfqId}/comparison`).catch(() => null)
+          : Promise.resolve(null),
       ]);
 
       const rfqs = extractCollection<RfqSummary>(rfqsRes, ["rfqs", "items", "records"]);
@@ -252,12 +260,32 @@ export default function QuotationsComparisonPage() {
 
       setRfqsList(resolvedRfqs);
 
+      const rfqWithQuote = resolvedRfqs.find((r) => quotes.some((q) => q.rfqId === r.id));
+      const targetRfqId =
+        urlRfqId && resolvedRfqs.some((r) => r.id === urlRfqId)
+          ? urlRfqId
+          : rfqWithQuote?.id ?? resolvedRfqs[0]?.id ?? "";
+
+      if (targetRfqId) {
+        if (directComp && urlRfqId === targetRfqId) {
+          preloadedRfqRef.current = targetRfqId;
+          setComparison(directComp);
+        } else {
+          try {
+            const compData = await apiFetch<ComparisonPayload>(
+              `/api/v1/rfqs/${targetRfqId}/comparison`
+            );
+            preloadedRfqRef.current = targetRfqId;
+            setComparison(compData);
+          } catch {
+            // Let useEffect retry/surface error cleanly if needed
+          }
+        }
+      }
       setSelectedRfqId((prev) => {
         if (urlRfqId && resolvedRfqs.some((r) => r.id === urlRfqId)) return urlRfqId;
         if (prev && resolvedRfqs.some((r) => r.id === prev)) return prev;
-        // Prefer an RFQ that already has submitted quotes
-        const rfqWithQuote = resolvedRfqs.find((r) => quotes.some((q) => q.rfqId === r.id));
-        return rfqWithQuote?.id ?? resolvedRfqs[0]?.id ?? "";
+        return targetRfqId;
       });
     } catch (err) {
       setError(
@@ -303,6 +331,10 @@ export default function QuotationsComparisonPage() {
 
   React.useEffect(() => {
     if (selectedRfqId && !isSupplier) {
+      if (preloadedRfqRef.current === selectedRfqId) {
+        preloadedRfqRef.current = null;
+        return;
+      }
       void loadComparison(selectedRfqId);
     }
   }, [selectedRfqId, isSupplier, loadComparison]);
@@ -570,7 +602,13 @@ export default function QuotationsComparisonPage() {
                 id="rfq-selector"
                 value={selectedRfqId}
                 onChange={(e) => setSelectedRfqId(e.target.value)}
-                placeholder={rfqsList.length === 0 ? "No RFQs available" : "Choose an RFQ..."}
+                placeholder={
+                  loadingInit
+                    ? "Loading RFQs..."
+                    : rfqsList.length === 0
+                      ? "No RFQs available"
+                      : "Choose an RFQ..."
+                }
                 options={rfqsList.map((rfq) => ({
                   value: rfq.id,
                   label: `${rfq.rfqNumber} — ${rfq.title} (${rfq.status})`,

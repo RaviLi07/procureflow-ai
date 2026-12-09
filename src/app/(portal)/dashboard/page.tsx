@@ -422,7 +422,7 @@ export default function DashboardPage() {
           {accessibleShortcuts.map((shortcut) => {
             const Icon = shortcut.icon;
             return (
-              <Link key={shortcut.href} href={shortcut.href} className="group block">
+              <Link key={shortcut.href} href={shortcut.href} prefetch={false} className="group block">
                 <Card className="h-full transition-colors group-hover:border-[var(--primary)]">
                   <CardContent className="flex h-full flex-col justify-between gap-3 pt-4">
                     <div className="flex items-start justify-between gap-3">
@@ -926,7 +926,7 @@ function InternalDashboardView({
                 >
                   {formatCompactCurrency(budgetTotals.allocated)}
                 </p>
-                <p className="truncate text-xs text-[var(--text-subtle)]">
+                <p className="text-xs leading-snug text-[var(--text-subtle)]">
                   {budgetTotals.utilizationPct.toFixed(1)}% utilized ({budgets.length} ledger(s))
                 </p>
               </div>
@@ -945,7 +945,7 @@ function InternalDashboardView({
                 <p className="text-2xl font-bold tabular-nums text-[var(--text)]">
                   {pipeline.pendingApprovals}
                 </p>
-                <p className="truncate text-xs text-[var(--text-subtle)]">
+                <p className="text-xs leading-snug text-[var(--text-subtle)]">
                   Pending approvals · {pipeline.activeRfqs} active RFQ(s)
                 </p>
               </div>
@@ -968,7 +968,7 @@ function InternalDashboardView({
                     ? pipeline.flaggedInvoices
                     : pipeline.shortageCount + pipeline.flaggedInvoices}
                 </p>
-                <p className="truncate text-xs text-[var(--text-subtle)]">
+                <p className="text-xs leading-snug text-[var(--text-subtle)]">
                   {pipeline.shortageCount} stock alerts · {pipeline.flaggedInvoices} 3-way flags
                 </p>
               </div>

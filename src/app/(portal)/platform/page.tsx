@@ -36,6 +36,20 @@ interface PlatformMetrics {
   activeUsers?: number;
   totalRequisitions?: number;
   totalPurchaseOrders?: number;
+  tenants?: {
+    total?: number;
+    active?: number;
+    suspended?: number;
+  };
+  users?: {
+    total?: number;
+    active?: number;
+  };
+  procurement?: {
+    requisitions?: number;
+    purchaseOrders?: number;
+    invoices?: number;
+  };
 }
 
 function toSlug(value: string): string {
@@ -79,7 +93,10 @@ export default function PlatformPage() {
   const [updatingStatus, setUpdatingStatus] = React.useState(false);
 
   const loadPlatformData = React.useCallback(async () => {
-    if (!canManagePlatform) return;
+    if (!canManagePlatform) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -353,7 +370,7 @@ export default function PlatformPage() {
               <div>
                 <p className="text-xs font-medium text-[var(--text-muted)]">Platform Users</p>
                 <p className="mt-1 text-2xl font-bold tabular-nums">
-                  {metrics?.totalUsers ?? "—"}
+                  {metrics?.users?.total ?? metrics?.totalUsers ?? "—"}
                 </p>
               </div>
               <div className="rounded-lg bg-[var(--info-soft)] p-2 text-[var(--info)]">

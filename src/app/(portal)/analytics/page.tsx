@@ -498,10 +498,11 @@ export default function AnalyticsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
           <Button
             variant="outline"
             size="sm"
+            className="whitespace-nowrap"
             onClick={() => void loadAnalytics()}
             loading={loading}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
@@ -513,6 +514,7 @@ export default function AnalyticsPage() {
               <Button
                 variant="outline"
                 size="sm"
+                className="whitespace-nowrap"
                 onClick={() => void handleExport("excel")}
                 loading={exportingType === "excel"}
                 disabled={loading || exportingType !== null}
@@ -523,6 +525,7 @@ export default function AnalyticsPage() {
               <Button
                 variant="primary"
                 size="sm"
+                className="whitespace-nowrap"
                 onClick={() => void handleExport("pdf")}
                 loading={exportingType === "pdf"}
                 disabled={loading || exportingType !== null}
@@ -563,7 +566,7 @@ export default function AnalyticsPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <FormField label="Start Date" htmlFor="analytics-start-date">
               <Input
                 id="analytics-start-date"
@@ -675,7 +678,7 @@ export default function AnalyticsPage() {
                       {formatCompactCurrency(summary.totalProcurementSpend, currency)}
                     </p>
                     <p
-                      className="mt-1 truncate text-xs text-[var(--text-muted)] tabular-nums"
+                      className="mt-1 text-xs leading-snug text-[var(--text-muted)] tabular-nums"
                       title={`Current month: ${formatCurrency(summary.monthlyPurchasingTotal, currency)}`}
                     >
                       Current month:{" "}
@@ -710,7 +713,7 @@ export default function AnalyticsPage() {
                       />
                     </div>
                     <p
-                      className="mt-1.5 truncate text-xs text-[var(--text-muted)] tabular-nums"
+                      className="mt-1.5 text-xs leading-snug text-[var(--text-muted)] tabular-nums"
                       title={`Spent ${formatCurrency(summary.budgetSpent, currency)} of ${formatCurrency(summary.budgetAllocated, currency)}`}
                     >
                       Spent {formatCompactCurrency(summary.budgetSpent, currency)} of{" "}
@@ -737,12 +740,10 @@ export default function AnalyticsPage() {
                         Active POs
                       </span>
                     </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)] tabular-nums">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[var(--text-muted)] tabular-nums">
                       <span>{summary.pendingRequisitions} pending PRs</span>
-                      <span>·</span>
-                      <span>{summary.approvedRequisitions} approved</span>
-                      <span>·</span>
-                      <span>{summary.pendingDeliveries} awaiting delivery</span>
+                      <span>• {summary.approvedRequisitions} approved</span>
+                      <span>• {summary.pendingDeliveries} awaiting delivery</span>
                     </div>
                   </div>
                   <div className="shrink-0 rounded-lg bg-indigo-500/10 p-2.5 text-indigo-600 dark:text-indigo-400">

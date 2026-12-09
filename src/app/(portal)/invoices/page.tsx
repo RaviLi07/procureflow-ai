@@ -326,15 +326,19 @@ export default function InvoicesPage() {
   const [uploadSaving, setUploadSaving] = React.useState(false);
 
   React.useEffect(() => {
+    if (search === debouncedSearch) return;
     const t = setTimeout(() => {
       setDebouncedSearch(search);
       setPage(1);
     }, 250);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
   const loadInvoices = React.useCallback(async () => {
-    if (!canRead) return;
+    if (!canRead) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -1013,7 +1017,7 @@ export default function InvoicesPage() {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="w-44"
+              className="w-48"
             >
               <option value="">All Invoice Statuses</option>
               {INVOICE_STATUSES.map((s) => (
@@ -1029,7 +1033,7 @@ export default function InvoicesPage() {
                 setPaymentFilter(e.target.value);
                 setPage(1);
               }}
-              className="w-40"
+              className="w-48"
             >
               <option value="">All Payment Statuses</option>
               {PAYMENT_STATUSES.map((s) => (

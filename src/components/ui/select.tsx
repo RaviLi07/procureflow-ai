@@ -23,7 +23,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         <select
           ref={ref}
           className={cn(
-            "flex h-9 w-full appearance-none rounded-lg border bg-[var(--surface)] pl-3 pr-9 py-1.5 text-sm text-[var(--text)]",
+            "pf-select block h-9 w-full appearance-none truncate whitespace-nowrap rounded-lg border bg-[var(--surface)] pl-3 pr-9 py-1.5 text-sm leading-6 text-[var(--text)]",
             "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:border-transparent",
             "disabled:cursor-not-allowed disabled:opacity-50",
             error

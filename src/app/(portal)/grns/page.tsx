@@ -260,7 +260,10 @@ export default function GrnsPage() {
   }, []);
 
   React.useEffect(() => {
-    if (!canRead) return;
+    if (!canRead) {
+      setLoading(false);
+      return;
+    }
     loadGrns();
   }, [canRead, loadGrns]);
 
@@ -469,8 +472,8 @@ export default function GrnsPage() {
       key: "grnNumber",
       header: "GRN #",
       render: (row) => (
-        <div>
-          <div className="font-semibold text-[var(--text)]">{row.grnNumber}</div>
+        <div className="whitespace-nowrap">
+          <div className="font-mono text-xs font-semibold text-[var(--text)]">{row.grnNumber}</div>
           {row.deliveryChallanNumber ? (
             <div className="text-xs text-[var(--text-muted)]">
               DC: {row.deliveryChallanNumber}
@@ -483,8 +486,8 @@ export default function GrnsPage() {
       key: "poNumber",
       header: "Purchase Order",
       render: (row) => (
-        <div>
-          <div className="font-medium text-[var(--text)]">{row.poNumber}</div>
+        <div className="whitespace-nowrap">
+          <div className="font-mono text-xs font-medium text-[var(--text)]">{row.poNumber}</div>
           <div className="mt-0.5">
             <StatusBadge status={row.poStatus} />
           </div>

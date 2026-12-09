@@ -36,13 +36,16 @@ interface CompanySettings {
 
 interface TenantUserRecord {
   id: string;
+  membershipId?: string;
   userId?: string;
   email: string;
   fullName: string;
   role: RoleKey;
+  roleKey?: RoleKey;
   departmentId?: string | null;
   departmentName?: string | null;
   status: string;
+  membershipStatus?: string;
   createdAt?: string;
 }
 
@@ -142,7 +145,10 @@ export default function SettingsPage() {
   const [budgetAmount, setBudgetAmount] = React.useState("");
 
   const loadAll = React.useCallback(async () => {
-    if (!hasAnyAccess) return;
+    if (!hasAnyAccess) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -171,7 +177,25 @@ export default function SettingsPage() {
       if (canReadUsers) {
         tasks.push(
           apiFetch<unknown>("/api/v1/users").then((res) => {
-            setUsersList(extractCollection<TenantUserRecord>(res, ["users", "items"]));
+            const rawList = extractCollection<
+              Partial<TenantUserRecord> & { roleKey?: RoleKey; membershipStatus?: string; membershipId?: string }
+            >(res, ["users", "items"]);
+            setUsersList(
+              rawList.map((row) => ({
+                id: row.userId ?? row.id ?? row.membershipId ?? "",
+                membershipId: row.membershipId,
+                userId: row.userId ?? row.id,
+                email: row.email ?? "",
+                fullName: row.fullName ?? "",
+                role: (row.role ?? row.roleKey ?? "PURCHASE_EXECUTIVE") as RoleKey,
+                roleKey: (row.roleKey ?? row.role ?? "PURCHASE_EXECUTIVE") as RoleKey,
+                departmentId: row.departmentId ?? null,
+                departmentName: row.departmentName ?? null,
+                status: row.status ?? row.membershipStatus ?? "ACTIVE",
+                membershipStatus: row.membershipStatus ?? row.status ?? "ACTIVE",
+                createdAt: row.createdAt,
+              }))
+            );
           })
         );
       }
@@ -262,12 +286,11 @@ export default function SettingsPage() {
 
     setInviteSaving(true);
     try {
-      await apiFetch("/api/v1/users", {
+      await apiFetch("/api/v1/users/invite", {
         method: "POST",
         json: {
           fullName: inviteFullName.trim(),
           email: inviteEmail.trim().toLowerCase(),
-          role: inviteRole,
           roleKey: inviteRole,
           departmentId: inviteDeptId || null,
           ...(invitePassword.trim() ? { password: invitePassword } : {}),
@@ -295,10 +318,9 @@ export default function SettingsPage() {
     setError(null);
     try {
       const targetId = editUserTarget.userId ?? editUserTarget.id;
-      await apiFetch(`/api/v1/users/${targetId}`, {
+      await apiFetch(`/api/v1/users/${targetId}/role`, {
         method: "PATCH",
         json: {
-          role: editRole,
           roleKey: editRole,
           departmentId: editDeptId || null,
           status: editStatus,
@@ -398,10 +420,12 @@ export default function SettingsPage() {
   const filteredUsers = usersList.filter((u) => {
     const q = userSearch.trim().toLowerCase();
     if (!q) return true;
+    const roleLabel = getRoleLabel(u.role ?? "PURCHASE_EXECUTIVE").toLowerCase();
     return (
-      u.fullName.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q) ||
-      u.role.toLowerCase().includes(q)
+      (u.fullName ?? "").toLowerCase().includes(q) ||
+      (u.email ?? "").toLowerCase().includes(q) ||
+      (u.role ?? "").toLowerCase().includes(q) ||
+      roleLabel.includes(q)
     );
   });
 

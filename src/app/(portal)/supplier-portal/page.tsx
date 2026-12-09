@@ -224,7 +224,10 @@ export default function SupplierPortalPage() {
   const [docUploading, setDocUploading] = React.useState(false);
 
   const loadPortalData = React.useCallback(async () => {
-    if (!canAccessPortal) return;
+    if (!canAccessPortal) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -1012,8 +1015,8 @@ export default function SupplierPortalPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <form onSubmit={handleUploadDoc} className="grid gap-3 sm:grid-cols-12 sm:items-end">
-                  <div className="sm:col-span-4">
+                <form onSubmit={handleUploadDoc} className="grid gap-3 md:grid-cols-12 md:items-end">
+                  <div className="md:col-span-4">
                     <FormField label="Type">
                       <Select
                         value={docType}
@@ -1028,16 +1031,17 @@ export default function SupplierPortalPage() {
                       />
                     </FormField>
                   </div>
-                  <div className="sm:col-span-5">
+                  <div className="md:col-span-5">
                     <FormField label="File">
                       <Input
                         type="file"
                         required
+                        className="truncate text-xs file:mr-2 file:rounded-md file:border-0 file:bg-[var(--surface-muted)] file:px-2 file:py-1 file:text-xs file:font-medium"
                         onChange={(e) => setDocFile(e.target.files?.[0] ?? null)}
                       />
                     </FormField>
                   </div>
-                  <div className="sm:col-span-3">
+                  <div className="md:col-span-3">
                     <Button
                       type="submit"
                       variant="primary"

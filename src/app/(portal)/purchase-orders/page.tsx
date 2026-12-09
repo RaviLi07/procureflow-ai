@@ -225,6 +225,7 @@ export default function PurchaseOrdersPage() {
 
   // Direct Create PO modal state
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [createLoadingDeps, setCreateLoadingDeps] = React.useState(false);
   const [prOptions, setPrOptions] = React.useState<ApprovedPrOption[]>([]);
   const [supplierOptions, setSupplierOptions] = React.useState<SupplierOption[]>([]);
   const [createPrId, setCreatePrId] = React.useState("");
@@ -240,15 +241,19 @@ export default function PurchaseOrdersPage() {
   const [createError, setCreateError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
+    if (search === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
       setPage(1);
     }, 250);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
   const loadPurchaseOrders = React.useCallback(async () => {
-    if (!canReadPo) return;
+    if (!canReadPo) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -426,6 +431,9 @@ export default function PurchaseOrdersPage() {
   const openCreatePoModal = async () => {
     setCreateOpen(true);
     setCreateError(null);
+    setCreateLoadingDeps(true);
+    setCreatePrId("");
+    setCreateSupplierId("");
     try {
       const [prsRes, supsRes] = await Promise.all([
         apiFetch<unknown>("/api/v1/requisitions?status=APPROVED&pageSize=100").catch(() => []),
@@ -445,6 +453,8 @@ export default function PurchaseOrdersPage() {
     } catch {
       setPrOptions([]);
       setSupplierOptions([]);
+    } finally {
+      setCreateLoadingDeps(false);
     }
   };
 
@@ -606,10 +616,10 @@ export default function PurchaseOrdersPage() {
             Manage formal purchase orders, multi-revision tracking, supplier acknowledgements, and PDF exports.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
           {!isSupplier ? (
-            <Link href="/quotations">
-              <Button variant="outline" size="sm">
+            <Link href="/quotations" className="shrink-0">
+              <Button variant="outline" size="sm" className="whitespace-nowrap">
                 Compare Quotations
               </Button>
             </Link>
@@ -618,6 +628,7 @@ export default function PurchaseOrdersPage() {
             <Button
               variant="primary"
               size="sm"
+              className="shrink-0 whitespace-nowrap"
               onClick={() => void openCreatePoModal()}
               leftIcon={<Plus className="h-3.5 w-3.5" />}
             >
@@ -627,6 +638,7 @@ export default function PurchaseOrdersPage() {
           <Button
             variant="secondary"
             size="sm"
+            className="shrink-0 whitespace-nowrap"
             onClick={() => void loadPurchaseOrders()}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
           >
@@ -708,7 +720,7 @@ export default function PurchaseOrdersPage() {
               >
                 Download PO PDF
               </Button>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                 {canManagePo &&
                 !isSupplier &&
                 detailPo.status !== "CANCELLED" &&
@@ -797,7 +809,7 @@ export default function PurchaseOrdersPage() {
 
             {/* Status & Reference Row */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]/40 px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                 <StatusBadge status={detailPo.status} />
                 {detailPo.requisition ? (
                   <Badge variant="neutral">PR: {detailPo.requisition.prNumber}</Badge>
@@ -1186,6 +1198,7 @@ export default function PurchaseOrdersPage() {
               form="create-po-form"
               variant="primary"
               loading={createSaving}
+              disabled={createLoadingDeps}
               leftIcon={<FilePlus2 className="h-4 w-4" />}
             >
               Create PO
@@ -1193,6 +1206,9 @@ export default function PurchaseOrdersPage() {
           </>
         }
       >
+        {createLoadingDeps ? (
+          <LoadingState compact message="Loading approved requisitions and verified suppliers..." />
+        ) : (
         <form id="create-po-form" onSubmit={handleCreateDirectPo} className="space-y-4">
           {createError ? <ErrorState title="Create PO failed" message={createError} /> : null}
 
@@ -1264,6 +1280,7 @@ export default function PurchaseOrdersPage() {
             />
           </FormField>
         </form>
+        )}
       </Modal>
     </div>
   );

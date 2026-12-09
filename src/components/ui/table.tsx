@@ -124,7 +124,7 @@ export function DataTable<T>({
                     key={col.key}
                     scope="col"
                     className={cn(
-                      "px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] whitespace-nowrap",
+                      "px-3.5 py-3 text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] whitespace-nowrap",
                       col.align === "right" && "text-right",
                       col.align === "center" && "text-center",
                       col.headerClassName
@@ -151,7 +151,7 @@ export function DataTable<T>({
                     <td
                       key={col.key}
                       className={cn(
-                        "px-4 py-3 align-middle text-[var(--text)]",
+                        "px-3.5 py-3 align-middle text-[var(--text)]",
                         col.align === "right" && "text-right",
                         col.align === "center" && "text-center",
                         col.className
