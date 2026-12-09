@@ -5,11 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
   BarChart3,
   Bot,
   CheckSquare,
-  ChevronRight,
   ClipboardList,
   FileCheck2,
   FileSpreadsheet,
@@ -206,15 +204,6 @@ const WORKFLOW_PREV_STEP: Record<string, { label: string; href: string; permissi
   "/invoices": { label: "GRNs", href: "/grns", permission: "grn:read" },
 };
 
-const WORKFLOW_NEXT_STEP: Record<string, { label: string; href: string; permission?: PermissionKey }> = {
-  "/requisitions": { label: "Approvals", href: "/approvals", permission: "approvals:read" },
-  "/approvals": { label: "RFQs", href: "/rfqs", permission: "rfqs:read" },
-  "/rfqs": { label: "Quotations", href: "/quotations", permission: "quotations:read" },
-  "/quotations": { label: "Purchase Orders", href: "/purchase-orders", permission: "po:read" },
-  "/purchase-orders": { label: "GRNs", href: "/grns", permission: "grn:read" },
-  "/grns": { label: "Invoices", href: "/invoices", permission: "invoices:read" },
-};
-
 export interface AppShellProps {
   user: SessionUser;
   refreshUser: () => Promise<void>;
@@ -349,13 +338,6 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
 
   const prevStep = React.useMemo(() => {
     const step = WORKFLOW_PREV_STEP[pathname];
-    if (!step) return null;
-    if (step.permission && !hasPermission(user.role, step.permission)) return null;
-    return step;
-  }, [pathname, user.role]);
-
-  const nextStep = React.useMemo(() => {
-    const step = WORKFLOW_NEXT_STEP[pathname];
     if (!step) return null;
     if (step.permission && !hasPermission(user.role, step.permission)) return null;
     return step;
@@ -663,56 +645,6 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
           </header>
 
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6">
-            {!isDashboardHome ? (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5 text-[var(--text-muted)]">
-                  <button
-                    type="button"
-                    onClick={handleGoBack}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium text-[var(--text)] hover:bg-[var(--surface-muted)]"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Back One Step</span>
-                  </button>
-                  <span className="text-[var(--border-strong)]">|</span>
-                  <Link href="/dashboard" className="hover:text-[var(--primary)]">
-                    Dashboard
-                  </Link>
-                  {currentNavItem ? (
-                    <>
-                      <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
-                      <span>{currentNavItem.section}</span>
-                      <ChevronRight className="h-3.5 w-3.5 text-[var(--text-subtle)]" />
-                      <span className="font-semibold text-[var(--text)]">
-                        {currentNavItem.label}
-                      </span>
-                    </>
-                  ) : null}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {prevStep ? (
-                    <Link
-                      href={prevStep.href}
-                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)]/60 px-2.5 py-1 font-medium text-[var(--text-muted)] hover:text-[var(--text)]"
-                    >
-                      <ArrowLeft className="h-3 w-3" />
-                      <span>Prev: {prevStep.label}</span>
-                    </Link>
-                  ) : null}
-                  {nextStep ? (
-                    <Link
-                      href={nextStep.href}
-                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--primary-soft)] px-2.5 py-1 font-medium text-[var(--primary)] hover:opacity-90"
-                    >
-                      <span>Next: {nextStep.label}</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-
             {children}
           </main>
 
