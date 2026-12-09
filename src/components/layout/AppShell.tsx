@@ -8,7 +8,6 @@ import {
   ArrowRight,
   BarChart3,
   Bot,
-  Building2,
   CheckSquare,
   ChevronRight,
   ClipboardList,
@@ -43,6 +42,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { useTheme } from "./ThemeProvider";
+import { NotificationBell } from "./NotificationBell";
 import {
   getDefaultNavPreferences,
   getNavPrefsStorageKey,
@@ -603,16 +603,15 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
                 </Button>
               ) : null}
 
-              <div className="flex min-w-0 items-center gap-2">
-                <Building2
-                  className="hidden h-4 w-4 shrink-0 text-[var(--text-subtle)] sm:block"
-                  aria-hidden="true"
-                />
-                <span className="truncate text-sm font-semibold text-[var(--text)]">
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <span className="truncate text-[var(--text-muted)]">
                   {user.tenantName}
                 </span>
-                <span className="hidden rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)] md:inline-block">
-                  {user.tenantSlug}
+                <span className="text-[var(--text-subtle)]" aria-hidden="true">
+                  /
+                </span>
+                <span className="truncate font-semibold text-[var(--text)]">
+                  {currentNavItem?.label ?? (user.isSuperAdmin ? "Platform" : "Dashboard")}
                 </span>
               </div>
             </div>
@@ -620,8 +619,10 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <StatusBadge role={user.role} />
 
+              <NotificationBell role={user.role} />
+
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 onClick={toggleTheme}
                 aria-label={
@@ -646,7 +647,7 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
                 onClick={handleLogout}
                 leftIcon={<LogOut className="h-3.5 w-3.5" />}
               >
-                <span className="hidden sm:inline">Logout</span>
+                <span className="hidden sm:inline">Sign out</span>
               </Button>
             </div>
           </header>

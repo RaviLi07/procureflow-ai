@@ -7,6 +7,7 @@ export default defineConfig({
     globals: true,
     testTimeout: 60000,
     hookTimeout: 90000,
+    maxWorkers: 2,
   },
   resolve: {
     alias: {
