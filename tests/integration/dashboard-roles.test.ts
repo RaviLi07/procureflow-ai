@@ -206,6 +206,23 @@ describe("Role-Personalized Dashboard & Fast RFQ Detail", () => {
     expect(betaData.pipeline.totalPrs).toBe(0);
   });
 
+  it("prevents SUPPLIER from seeing any competitor supplier in /api/v1/suppliers", async () => {
+    const supplier2Token = await login("supplier2@alphacorp.demo");
+
+    const sup2ListRes = await suppliersGet(
+      reqWithAuth("http://localhost/api/v1/suppliers", "GET", supplier2Token)
+    );
+    expect(sup2ListRes.status).toBe(200);
+    const sup2List = (await sup2ListRes.json()).data as Array<{
+      id: string;
+      supplierCode: string;
+      legalName: string;
+    }>;
+    expect(sup2List).toHaveLength(1);
+    expect(sup2List[0].supplierCode).toBe("SUP-ALP-002");
+    expect(sup2List.some((s) => s.supplierCode === "SUP-ALP-001")).toBe(false);
+  });
+
   it("loads RFQ details cleanly under concurrent PGlite requests without 500 errors", async () => {
     const responses = await Promise.all([
       rfqByIdGet(reqWithAuth(`http://localhost/api/v1/rfqs/${rfqId}`, "GET", adminToken), {

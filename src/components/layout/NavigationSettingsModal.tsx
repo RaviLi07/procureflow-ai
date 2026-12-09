@@ -8,7 +8,6 @@ import {
   EyeOff,
   GripVertical,
   LayoutGrid,
-  Monitor,
   PanelBottom,
   PanelLeft,
   Pin,
@@ -21,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/components/ui/cn";
 
-export type NavLayoutMode = "sidebar_and_dock" | "sidebar" | "compact" | "bottom";
+export type NavLayoutMode = "sidebar" | "compact" | "bottom";
 
 export interface NavPreferences {
   layoutMode: NavLayoutMode;
@@ -39,7 +38,7 @@ export interface RoleNavItemMeta {
 
 export function getDefaultNavPreferences(items: RoleNavItemMeta[]): NavPreferences {
   return {
-    layoutMode: "sidebar_and_dock",
+    layoutMode: "sidebar",
     hiddenHrefs: [],
     pinnedHrefs: [],
     orderHrefs: items.map((i) => i.href),
@@ -47,7 +46,7 @@ export function getDefaultNavPreferences(items: RoleNavItemMeta[]): NavPreferenc
 }
 
 export function getNavPrefsStorageKey(tenantId: string, userId: string, role: RoleKey): string {
-  return `procureflow-nav-prefs:${tenantId}:${userId}:${role}`;
+  return `procureflow-nav-prefs-v2:${tenantId}:${userId}:${role}`;
 }
 
 export function mergeWithRoleItems(
@@ -55,20 +54,21 @@ export function mergeWithRoleItems(
   roleItems: RoleNavItemMeta[]
 ): NavPreferences {
   const allowedSet = new Set(roleItems.map((i) => i.href));
-  const validModes: NavLayoutMode[] = ["sidebar_and_dock", "sidebar", "compact", "bottom"];
+  const validModes: NavLayoutMode[] = ["sidebar", "compact", "bottom"];
   const layoutMode: NavLayoutMode =
     raw?.layoutMode && validModes.includes(raw.layoutMode)
       ? raw.layoutMode
-      : "sidebar_and_dock";
+      : "sidebar";
 
   const hiddenHrefs = Array.isArray(raw?.hiddenHrefs)
     ? raw.hiddenHrefs.filter(
         (h) => allowedSet.has(h) && h !== "/dashboard" && h !== "/platform"
       )
     : [];
+  const hiddenSet = new Set(hiddenHrefs);
 
   const pinnedHrefs = Array.isArray(raw?.pinnedHrefs)
-    ? raw.pinnedHrefs.filter((h) => allowedSet.has(h))
+    ? raw.pinnedHrefs.filter((h) => allowedSet.has(h) && !hiddenSet.has(h))
     : [];
 
   const savedOrder = Array.isArray(raw?.orderHrefs)
@@ -99,7 +99,7 @@ const LAYOUT_OPTIONS: Array<{
   {
     mode: "sidebar",
     title: "Sidebar Only",
-    description: "Classic desktop view, hides bottom dock",
+    description: "Classic desktop view with full module labels",
     icon: PanelLeft,
   },
   {
@@ -113,12 +113,6 @@ const LAYOUT_OPTIONS: Array<{
     title: "Bottom Dock Only",
     description: "Full-width view with bottom quick bar",
     icon: PanelBottom,
-  },
-  {
-    mode: "sidebar_and_dock",
-    title: "Sidebar + Bottom Dock",
-    description: "Show both left sidebar and bottom bar",
-    icon: Monitor,
   },
 ];
 
@@ -238,7 +232,7 @@ export function NavigationSettingsModal({
             <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
             <h3 className="text-sm font-semibold text-[var(--text)]">Layout Mode</h3>
           </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-3">
             {LAYOUT_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = prefs.layoutMode === opt.mode;

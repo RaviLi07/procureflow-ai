@@ -28,6 +28,7 @@ import {
   Warehouse,
 } from "lucide-react";
 import { apiFetch, ApiClientError } from "@/lib/api-client";
+import { isRouteVisibleForRole } from "@/lib/contracts/navigation";
 import { hasPermission, getRoleLabel, type PermissionKey } from "@/lib/contracts/rbac";
 import {
   formatCompactCurrency,
@@ -352,10 +353,9 @@ export default function DashboardPage() {
 
   const accessibleShortcuts = React.useMemo(
     () =>
-      WORKFLOW_SHORTCUTS.filter((item) => {
-        if (item.permission === "platform:manage" && user.isSuperAdmin) return true;
-        return hasPermission(user.role, item.permission);
-      }),
+      WORKFLOW_SHORTCUTS.filter((item) =>
+        isRouteVisibleForRole(user.role, item.href, item.permission, user.isSuperAdmin)
+      ),
     [user.role, user.isSuperAdmin]
   );
 

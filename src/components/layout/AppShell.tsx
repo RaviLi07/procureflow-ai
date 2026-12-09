@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
   BarChart3,
   Bot,
   Building2,
@@ -24,7 +23,6 @@ import {
   PackageCheck,
   PanelLeftClose,
   PanelLeftOpen,
-  Pencil,
   Pin,
   Receipt,
   Settings,
@@ -38,6 +36,7 @@ import {
   X,
 } from "lucide-react";
 import type { SessionUser } from "@/lib/contracts/api";
+import { isRouteVisibleForRole } from "@/lib/contracts/navigation";
 import { hasPermission, type PermissionKey } from "@/lib/contracts/rbac";
 import { apiFetch } from "@/lib/api-client";
 import { StatusBadge } from "@/components/ui/badge";
@@ -232,11 +231,9 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
 
   const roleItems = React.useMemo(
     () =>
-      PORTAL_NAV_ITEMS.filter((item) => {
-        if (item.permission === null) return true;
-        if (item.permission === "platform:manage" && user.isSuperAdmin) return true;
-        return hasPermission(user.role, item.permission);
-      }),
+      PORTAL_NAV_ITEMS.filter((item) =>
+        isRouteVisibleForRole(user.role, item.href, item.permission, user.isSuperAdmin)
+      ),
     [user.role, user.isSuperAdmin]
   );
 
@@ -334,8 +331,7 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
 
   const showDesktopSidebar = navPrefs.layoutMode !== "bottom";
   const isCompactRail = navPrefs.layoutMode === "compact";
-  const showBottomDock =
-    navPrefs.layoutMode === "bottom" || navPrefs.layoutMode === "sidebar_and_dock";
+  const showBottomDock = navPrefs.layoutMode === "bottom";
 
   React.useEffect(() => {
     setMobileOpen(false);
@@ -373,12 +369,6 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
       return;
     }
     router.push(prevStep?.href ?? (user.isSuperAdmin ? "/platform" : "/dashboard"));
-  }
-
-  function handleScrollToTop() {
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
   }
 
   async function handleLogout() {
@@ -440,20 +430,11 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
         {groupedItems.map(([section, items]) => (
           <div key={section} className="space-y-1">
             {!compact ? (
-              <div className="flex items-center justify-between px-2.5">
+              <div className="px-2.5">
                 <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-subtle)]">
                   {section === "Pinned" ? <Pin className="h-3 w-3 text-[var(--primary)]" /> : null}
                   <span>{section}</span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setNavSettingsOpen(true)}
-                  aria-label={`Customize ${section} navigation`}
-                  title="Customize navigation & workspace preferences"
-                  className="rounded p-0.5 text-[var(--text-subtle)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
-                >
-                  <Pencil className="h-3 w-3" />
-                </button>
               </div>
             ) : null}
             <ul className="space-y-0.5">
@@ -580,9 +561,9 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
                     ...navPrefs,
                     layoutMode:
                       navPrefs.layoutMode === "bottom"
-                        ? "sidebar_and_dock"
+                        ? "sidebar"
                         : navPrefs.layoutMode === "compact"
-                          ? "sidebar_and_dock"
+                          ? "sidebar"
                           : "compact",
                   })
                 }
@@ -724,22 +705,11 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
             {children}
           </main>
 
-          {/* Bottom Navigation & Quick-Step Dock */}
+          {/* Bottom Dock (rendered only when Bottom Dock Only layout mode is selected) */}
           {showBottomDock ? (
-            <footer className="border-t border-[var(--border)] bg-[var(--surface)]/95 px-4 py-3 backdrop-blur-sm sm:px-6">
-              <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  {!isDashboardHome ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleGoBack}
-                      leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-                    >
-                      Back One Step
-                    </Button>
-                  ) : null}
+            <footer className="border-t border-[var(--border)] bg-[var(--surface)]/95 px-4 py-2.5 backdrop-blur-sm sm:px-6">
+              <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
                   <Link href={user.isSuperAdmin ? "/platform" : "/dashboard"}>
                     <Button
                       type="button"
@@ -752,28 +722,18 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
                   </Link>
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleScrollToTop}
-                    leftIcon={<ArrowUp className="h-3.5 w-3.5" />}
-                  >
-                    Top
-                  </Button>
-                  <Button
-                    type="button"
                     variant="outline"
                     size="sm"
                     onClick={() => setNavSettingsOpen(true)}
-                    leftIcon={<Pencil className="h-3 w-3" />}
-                    title="Customize navigation layout and modules"
+                    leftIcon={<Settings2 className="h-3.5 w-3.5" />}
                   >
-                    Customize
+                    Navigation Settings
                   </Button>
                 </div>
 
                 <nav
                   aria-label="Bottom Quick Navigation"
-                  className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0"
+                  className="flex flex-wrap items-center gap-1.5"
                 >
                   {visibleItems.map((item) => {
                     const Icon = item.icon;

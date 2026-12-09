@@ -487,6 +487,22 @@ export default function SuppliersPage() {
     }
   }
 
+  if (isSupplier) {
+    return (
+      <ErrorState
+        title="Internal supplier directory restricted"
+        message="External supplier accounts cannot browse the company vendor directory. Use the Supplier Portal to manage your own profile, RFQs, quotations, and orders."
+        action={
+          <Link href="/supplier-portal">
+            <Button variant="primary" size="sm">
+              Go to Supplier Portal
+            </Button>
+          </Link>
+        }
+      />
+    );
+  }
+
   if (!canRead) {
     return (
       <ErrorState
