@@ -137,6 +137,18 @@ export default function LoginPage() {
         },
       });
       const user = "user" in payload ? payload.user : payload;
+      if (typeof window !== "undefined") {
+        try {
+          if ("BroadcastChannel" in window) {
+            const channel = new BroadcastChannel("pf_auth");
+            channel.postMessage({ type: "SESSION_CHANGED", userId: user?.userId ?? null });
+            channel.close();
+          }
+          window.localStorage.setItem("pf_auth_event", `${Date.now()}:${user?.userId ?? ""}`);
+        } catch {
+          // Ignore storage/channel errors
+        }
+      }
       if (user?.isSuperAdmin) {
         router.replace("/platform");
       } else {

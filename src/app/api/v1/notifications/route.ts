@@ -68,6 +68,7 @@ export async function GET(req: Request) {
 
       return ok(
         {
+          sessionUserId: user.userId,
           items,
           notifications: items,
           unreadCount,

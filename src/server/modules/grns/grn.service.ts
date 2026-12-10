@@ -9,11 +9,10 @@ import type { AppDatabase } from "@/server/db/client";
 import {
   goodsReceiptItems,
   goodsReceipts,
-  memberships,
   poItems,
   products,
   purchaseOrders,
-  roles,
+  requisitions,
   stockMovements,
   suppliers,
   users,
@@ -819,35 +818,22 @@ export async function postGrn(tx: AppDatabase, params: PostGrnParams) {
     };
   }
 
-  // 8. Notifications (PO creator, Finance/Procurement managers, and Supplier users)
-  const internalNotifyMembers = await tx
-    .select({ userId: memberships.userId })
-    .from(memberships)
-    .innerJoin(roles, eq(memberships.roleId, roles.id))
-    .where(
-      and(
-        eq(memberships.tenantId, tenantId),
-        eq(memberships.status, "ACTIVE"),
-        inArray(roles.key, ["PROCUREMENT_MANAGER", "FINANCE_EXECUTIVE"])
-      )
-    );
+  // 8. Targeted notifications: notify only the directly responsible PO buyer and PR requester (never external suppliers or uninvolved roles)
+  const [linkedReq] = po.requisitionId
+    ? await tx
+        .select({ requesterId: requisitions.requesterId })
+        .from(requisitions)
+        .where(
+          and(
+            eq(requisitions.id, po.requisitionId),
+            eq(requisitions.tenantId, tenantId)
+          )
+        )
+    : [];
 
-  const supplierMembers = await tx
-    .select({ userId: memberships.userId })
-    .from(memberships)
-    .where(
-      and(
-        eq(memberships.tenantId, tenantId),
-        eq(memberships.supplierId, po.supplierId),
-        eq(memberships.status, "ACTIVE")
-      )
-    );
-
-  const notifyUserIds = [
-    po.createdBy,
-    ...internalNotifyMembers.map((m) => m.userId),
-    ...supplierMembers.map((m) => m.userId),
-  ];
+  const notifyUserIds = [po.createdBy, linkedReq?.requesterId ?? ""].filter(
+    (uid) => Boolean(uid) && uid !== actorUserId
+  );
 
   await createNotifications(tx, {
     tenantId,

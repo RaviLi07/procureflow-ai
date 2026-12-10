@@ -20,6 +20,7 @@ export interface UserNotificationItem {
 }
 
 interface NotificationsPayload {
+  sessionUserId?: string;
   items: UserNotificationItem[];
   unreadCount: number;
 }
@@ -51,7 +52,15 @@ function resolveNotificationRoute(entityType: string | null, role: RoleKey): str
   }
 }
 
-export function NotificationBell({ role }: { role: RoleKey }) {
+export function NotificationBell({
+  userId,
+  role,
+  onSessionMismatch,
+}: {
+  userId: string;
+  role: RoleKey;
+  onSessionMismatch?: () => void;
+}) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [items, setItems] = React.useState<UserNotificationItem[]>([]);
@@ -63,6 +72,13 @@ export function NotificationBell({ role }: { role: RoleKey }) {
     if (!silent) setLoading(true);
     try {
       const data = await apiFetch<NotificationsPayload>("/api/v1/notifications?limit=15");
+      if (data.sessionUserId && data.sessionUserId !== userId) {
+        setItems([]);
+        setUnreadCount(0);
+        setOpen(false);
+        onSessionMismatch?.();
+        return;
+      }
       setItems(Array.isArray(data.items) ? data.items : []);
       setUnreadCount(typeof data.unreadCount === "number" ? data.unreadCount : 0);
     } catch {
@@ -70,7 +86,7 @@ export function NotificationBell({ role }: { role: RoleKey }) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [userId, onSessionMismatch]);
 
   React.useEffect(() => {
     void loadNotifications(true);

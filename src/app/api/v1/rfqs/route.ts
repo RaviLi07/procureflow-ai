@@ -125,10 +125,24 @@ export async function GET(req: Request) {
             : [];
 
         const quoteByRfq = new Map(myQuotes.map((q) => [q.rfqId, q]));
-        const enriched = rows.map((row) => ({
-          ...row,
-          myQuotation: quoteByRfq.get(row.id) ?? null,
-        }));
+        const enriched = rows.map((row) => {
+          const myQuotation = quoteByRfq.get(row.id) ?? null;
+          const awardedToMe = Boolean(
+            row.awardedQuotationId && myQuotation && row.awardedQuotationId === myQuotation.id
+          );
+          return {
+            ...row,
+            createdBy: undefined,
+            awardedQuotationId: awardedToMe ? row.awardedQuotationId : null,
+            awardOutcome:
+              row.status === "AWARDED"
+                ? awardedToMe
+                  ? "AWARDED_TO_YOU"
+                  : "AWARDED_TO_ANOTHER_VENDOR"
+                : null,
+            myQuotation,
+          };
+        });
 
         return ok(enriched, {
           requestId,

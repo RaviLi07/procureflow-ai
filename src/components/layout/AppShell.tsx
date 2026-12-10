@@ -326,6 +326,16 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
     setMobileOpen(false);
   }, [pathname]);
 
+  const matchedRouteItem = React.useMemo(
+    () =>
+      PORTAL_NAV_ITEMS.find(
+        (item) =>
+          pathname === item.href ||
+          (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`))
+      ) ?? null,
+    [pathname]
+  );
+
   const currentNavItem = React.useMemo(
     () =>
       roleItems.find(
@@ -335,6 +345,26 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
       ) ?? null,
     [roleItems, pathname]
   );
+
+  const isRouteAllowed = React.useMemo(() => {
+    if (user.role === "SUPPLIER") {
+      return (
+        pathname === "/dashboard" ||
+        pathname === "/supplier-portal" ||
+        pathname.startsWith("/supplier-portal/")
+      );
+    }
+    if (pathname === "/supplier-portal" || pathname.startsWith("/supplier-portal/")) {
+      return false;
+    }
+    if (pathname === "/platform" || pathname.startsWith("/platform/")) {
+      return Boolean(user.isSuperAdmin);
+    }
+    if (matchedRouteItem?.permission) {
+      return hasPermission(user.role, matchedRouteItem.permission);
+    }
+    return true;
+  }, [user.role, user.isSuperAdmin, pathname, matchedRouteItem]);
 
   const prevStep = React.useMemo(() => {
     const step = WORKFLOW_PREV_STEP[pathname];
@@ -364,6 +394,18 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
     } catch {
       // Proceed to login even if session already expired
     } finally {
+      if (typeof window !== "undefined") {
+        try {
+          if ("BroadcastChannel" in window) {
+            const channel = new BroadcastChannel("pf_auth");
+            channel.postMessage({ type: "SESSION_LOGOUT" });
+            channel.close();
+          }
+          window.localStorage.setItem("pf_auth_event", `${Date.now()}:logout`);
+        } catch {
+          // Ignore storage/channel errors
+        }
+      }
       setLoggingOut(false);
       router.replace("/login");
     }
@@ -603,7 +645,11 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
                   /
                 </span>
                 <span className="truncate font-semibold text-[var(--text)]">
-                  {currentNavItem?.label ?? (user.isSuperAdmin ? "Platform" : "Dashboard")}
+                  {!isRouteAllowed
+                    ? "Access Restricted"
+                    : (currentNavItem?.label ??
+                      matchedRouteItem?.label ??
+                      (user.isSuperAdmin ? "Platform" : "Dashboard"))}
                 </span>
               </div>
             </div>
@@ -611,7 +657,12 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <StatusBadge role={user.role} />
 
-              <NotificationBell role={user.role} />
+              <NotificationBell
+                key={user.userId}
+                userId={user.userId}
+                role={user.role}
+                onSessionMismatch={() => void refreshUser()}
+              />
 
               <Button
                 variant="ghost"
@@ -645,7 +696,30 @@ export function AppShell({ user, refreshUser, children }: AppShellProps) {
           </header>
 
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6">
-            {children}
+            {isRouteAllowed ? (
+              children
+            ) : (
+              <div className="mx-auto mt-10 max-w-lg rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-xs">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                  <ShieldAlert className="h-5 w-5" />
+                </div>
+                <h1 className="text-base font-semibold text-[var(--text)]">
+                  Access Restricted
+                </h1>
+                <p className="mt-1.5 text-sm text-[var(--text-muted)]">
+                  {user.role === "SUPPLIER"
+                    ? "External supplier accounts are scoped strictly to your Supplier Portal and personal performance Dashboard. Internal company workspaces and competitor data are confidential."
+                    : "Your current role does not have authorization to view this workspace."}
+                </p>
+                <div className="mt-5 flex justify-center gap-2">
+                  <Link href={user.role === "SUPPLIER" ? "/supplier-portal" : user.isSuperAdmin ? "/platform" : "/dashboard"}>
+                    <Button variant="primary" size="sm">
+                      {user.role === "SUPPLIER" ? "Open Supplier Portal" : "Return to Dashboard"}
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            )}
           </main>
 
           {/* Bottom Dock (rendered only when Bottom Dock Only layout mode is selected) */}

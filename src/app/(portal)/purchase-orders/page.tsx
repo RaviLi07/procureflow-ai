@@ -773,7 +773,7 @@ export default function PurchaseOrdersPage() {
                   </Button>
                 ) : null}
 
-                {(canAcknowledgePo || canManagePo) && detailPo.status === "ISSUED" ? (
+                {canAcknowledgePo && isSupplier && detailPo.status === "ISSUED" ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -789,6 +789,8 @@ export default function PurchaseOrdersPage() {
                   >
                     Acknowledge PO
                   </Button>
+                ) : !isSupplier && detailPo.status === "ISSUED" ? (
+                  <Badge variant="info">Awaiting Supplier Acknowledgement</Badge>
                 ) : null}
 
                 <Button variant="secondary" size="sm" onClick={() => setDetailOpen(false)}>

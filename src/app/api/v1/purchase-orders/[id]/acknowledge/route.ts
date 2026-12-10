@@ -45,8 +45,16 @@ export async function POST(
 
     return await withAuthorizedTenant(
       req,
-      ["po:acknowledge", "po:manage"],
+      "po:acknowledge",
       async ({ user, tx }) => {
+        if (user.role !== "SUPPLIER") {
+          throw new AppError(
+            ERROR_CODES.FORBIDDEN,
+            "Only the assigned supplier can acknowledge an issued Purchase Order.",
+            403
+          );
+        }
+
         const [po] = await tx
           .select()
           .from(purchaseOrders)
@@ -58,9 +66,7 @@ export async function POST(
           throw new AppError(ERROR_CODES.NOT_FOUND, "Purchase Order not found.", 404);
         }
 
-        if (user.role === "SUPPLIER") {
-          assertSupplierScope(user, po.supplierId);
-        }
+        assertSupplierScope(user, po.supplierId);
 
         if (po.status !== "ISSUED") {
           throw new AppError(

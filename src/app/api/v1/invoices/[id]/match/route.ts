@@ -1,9 +1,9 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { uuidSchema } from "@/lib/contracts/api";
 import { ERROR_CODES } from "@/lib/contracts/enums";
 import { withAuthorizedTenant } from "@/server/auth/guard";
 import { getClientIp } from "@/server/auth/rate-limit";
-import { memberships, roles } from "@/server/db/schema";
+import { purchaseOrders } from "@/server/db/schema";
 import { AppError, fail, getRequestId, ok } from "@/server/http/response";
 import { recordAudit } from "@/server/modules/audit/audit.service";
 import { performThreeWayMatch } from "@/server/modules/invoices/three-way-match.service";
@@ -46,22 +46,19 @@ export async function POST(
       });
 
       if (result.match.matchStatus === "DISCREPANCY_FLAGGED") {
-        const financeAndAdminUsers = await tx
-          .select({ userId: memberships.userId })
-          .from(memberships)
-          .innerJoin(roles, eq(memberships.roleId, roles.id))
+        const [po] = await tx
+          .select({ createdBy: purchaseOrders.createdBy })
+          .from(purchaseOrders)
           .where(
             and(
-              eq(memberships.tenantId, user.tenantId),
-              eq(memberships.status, "ACTIVE"),
-              inArray(roles.key, ["FINANCE_EXECUTIVE", "COMPANY_ADMIN", "PROCUREMENT_MANAGER"])
+              eq(purchaseOrders.id, result.invoice.purchaseOrderId),
+              eq(purchaseOrders.tenantId, user.tenantId)
             )
           );
 
-        const targetUserIds = [
-          result.invoice.uploadedBy,
-          ...financeAndAdminUsers.map((u) => u.userId),
-        ];
+        const targetUserIds = [result.invoice.uploadedBy, po?.createdBy ?? ""].filter(
+          (uid) => Boolean(uid) && uid !== user.userId
+        );
 
         await createNotifications(tx, {
           tenantId: user.tenantId,

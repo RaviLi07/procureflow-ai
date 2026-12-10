@@ -497,12 +497,14 @@ async function resolveApproverUserIdsForStep(
       .from(departments)
       .where(and(eq(departments.id, departmentId), eq(departments.tenantId, tenantId)));
 
+    // Prefer the explicitly designated department manager so only the assigned approver is notified
+    if (dept?.managerUserId) {
+      return [dept.managerUserId];
+    }
+
     const matchingDeptUsers = roleMembers
       .filter((m) => m.departmentId === departmentId)
       .map((m) => m.userId);
-    if (dept?.managerUserId) {
-      matchingDeptUsers.push(dept.managerUserId);
-    }
     if (matchingDeptUsers.length > 0) {
       return Array.from(new Set(matchingDeptUsers));
     }

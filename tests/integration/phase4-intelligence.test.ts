@@ -1678,6 +1678,24 @@ describe("Phase 4: Intelligence (Analytics, Exports, AI Copilot & Notifications)
           );
         expect(adminRows.every((r) => r.userId === alphaAdminUserId)).toBe(true);
       });
+
+      // External SUPPLIER account must NEVER receive internal operational notifications (e.g., GRN_POSTED, PO_APPROVED, APPROVAL_REQUIRED)
+      const supNotifRes = await notificationsGet(
+        jsonReq(
+          "http://localhost/api/v1/notifications",
+          "GET",
+          undefined,
+          authHeader(alphaSup1Token)
+        )
+      );
+      expect(supNotifRes.status).toBe(200);
+      const supNotifBody = (await supNotifRes.json()).data;
+      expect(supNotifBody.sessionUserId).toBeTruthy();
+      const supTypes = (supNotifBody.items as Array<{ type: string }>).map((n) => n.type);
+      expect(supTypes).not.toContain("GRN_POSTED");
+      expect(supTypes).not.toContain("PO_APPROVED");
+      expect(supTypes).not.toContain("APPROVAL_REQUIRED");
+      expect(supTypes).not.toContain("INVOICE_DISCREPANCY");
     });
   });
 });

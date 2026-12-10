@@ -149,6 +149,18 @@ DROP POLICY IF EXISTS supplier_self_scope_invoices ON invoices;
 CREATE POLICY supplier_self_scope_invoices ON invoices AS RESTRICTIVE
   USING (app_current_role() <> 'SUPPLIER' OR supplier_id = app_current_supplier_id());
 
+DROP POLICY IF EXISTS supplier_self_scope_goods_receipts ON goods_receipts;
+CREATE POLICY supplier_self_scope_goods_receipts ON goods_receipts AS RESTRICTIVE
+  USING (
+    app_current_role() <> 'SUPPLIER'
+    OR EXISTS (
+      SELECT 1
+      FROM purchase_orders po
+      WHERE po.id = goods_receipts.purchase_order_id
+        AND po.supplier_id = app_current_supplier_id()
+    )
+  );
+
 -- Audit logs RLS: tenant-isolated when tenant context is set, or super admin platform access
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs FORCE ROW LEVEL SECURITY;

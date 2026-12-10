@@ -210,11 +210,50 @@ export async function GET(
         items: itemsByQuote.get(q.id) ?? [],
       }));
 
+      const isSupplier = user.role === "SUPPLIER";
+      const wonBySupplier =
+        isSupplier &&
+        Boolean(
+          rfq.awardedQuotationId &&
+            enrichedQuotations.some((q) => q.id === rfq.awardedQuotationId)
+        );
+
+      const safeRequisition = requisition
+        ? isSupplier
+          ? {
+              ...requisition,
+              estimatedTotal: null,
+            }
+          : requisition
+        : null;
+
+      const safeReqItems = isSupplier
+        ? reqItems.map((item) => ({
+            ...item,
+            estimatedUnitPrice: null,
+            estimatedLineTotal: null,
+          }))
+        : reqItems;
+
+      const safeRfq = isSupplier
+        ? {
+            ...rfq,
+            createdBy: undefined,
+            awardedQuotationId: wonBySupplier ? rfq.awardedQuotationId : null,
+            awardOutcome:
+              rfq.status === "AWARDED"
+                ? wonBySupplier
+                  ? "AWARDED_TO_YOU"
+                  : "AWARDED_TO_ANOTHER_VENDOR"
+                : null,
+          }
+        : rfq;
+
       return ok(
         {
-          ...rfq,
-          requisition: requisition ?? null,
-          items: reqItems,
+          ...safeRfq,
+          requisition: safeRequisition,
+          items: safeReqItems,
           invitedSuppliers,
           quotations: enrichedQuotations,
         },

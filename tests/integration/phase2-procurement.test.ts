@@ -1029,6 +1029,50 @@ describe("Phase 2: Core Procurement End-to-End Integration Suite", () => {
       expect(opsBudget.reservedAmount).toBe("0.0000");
       expect(opsBudget.spentAmount).toBe("306940.0000");
 
+      // Internal team (PROCUREMENT_MANAGER / PURCHASE_EXECUTIVE) must NOT acknowledge on behalf of supplier
+      const procMgrAckRes = await purchaseOrderAcknowledgePost(
+        jsonReq(
+          `http://localhost/api/v1/purchase-orders/${po1Id}/acknowledge`,
+          "POST",
+          { notes: "Internal override attempt" },
+          authHeader(alphaProcMgrToken)
+        ),
+        idCtx(po1Id)
+      );
+      expect(procMgrAckRes.status).toBe(403);
+
+      const buyerAckRes = await purchaseOrderAcknowledgePost(
+        jsonReq(
+          `http://localhost/api/v1/purchase-orders/${po1Id}/acknowledge`,
+          "POST",
+          { notes: "Internal override attempt" },
+          authHeader(alphaBuyerToken)
+        ),
+        idCtx(po1Id)
+      );
+      expect(buyerAckRes.status).toBe(403);
+
+      // Losing Supplier 1 must NOT see awardedQuotationId or internal PR estimated budget
+      const sup1RfqListRes = await rfqsGet(
+        jsonReq("http://localhost/api/v1/rfqs", "GET", undefined, authHeader(alphaSup1Token))
+      );
+      expect(sup1RfqListRes.status).toBe(200);
+      const sup1RfqRow = (await sup1RfqListRes.json()).data.find((r: { id: string }) => r.id === rfqId);
+      expect(sup1RfqRow).toBeTruthy();
+      expect(sup1RfqRow.awardedQuotationId).toBeNull();
+      expect(sup1RfqRow.awardOutcome).toBe("AWARDED_TO_ANOTHER_VENDOR");
+
+      const sup1RfqDetailRes = await rfqByIdGet(
+        jsonReq(`http://localhost/api/v1/rfqs/${rfqId}`, "GET", undefined, authHeader(alphaSup1Token)),
+        idCtx(rfqId)
+      );
+      expect(sup1RfqDetailRes.status).toBe(200);
+      const sup1RfqDetail = (await sup1RfqDetailRes.json()).data;
+      expect(sup1RfqDetail.awardedQuotationId).toBeNull();
+      expect(sup1RfqDetail.requisition?.estimatedTotal).toBeNull();
+      expect(sup1RfqDetail.quotations).toHaveLength(1);
+      expect(sup1RfqDetail.invitedSuppliers).toHaveLength(1);
+
       // Non-winning Supplier 1 cannot acknowledge PO (RLS hides non-owned PO -> 404 or guard -> 403)
       const sup1AckRes = await purchaseOrderAcknowledgePost(
         jsonReq(
